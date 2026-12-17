@@ -67,6 +67,8 @@ ROUTES = {
     ("GET", "/v1/groups/{group_id}/receipts/{receipt_id}"): (404, None),
     ("DELETE", "/v1/groups/{group_id}/receipts/{receipt_id}"): (404, None),
     ("DELETE", "/v1/account/sessions/{session_id}"): (404, None),
+    ("DELETE", "/v1/account/tokens/{token_id}"): (404, None),
+    ("GET", "/v1/groups/{group_id}/today"): (404, None),
     # Admin routes act on other accounts by design: a normal account gets 403
     ("PATCH", "/v1/admin/users/{user_id}"): (403, {"is_active": False}),
     ("DELETE", "/v1/admin/users/{user_id}"): (403, None),
@@ -160,6 +162,9 @@ class IsolationTest(unittest.TestCase):
             "receipt_id": receipt.json()["id"],
             "session_id": self.bert.get("/v1/account/sessions").json()[0]["id"],
             "invitation_id": self.anna.post("/v1/admin/invitations", json={}).json()["id"],
+            "token_id": self.bert.post(
+                "/v1/account/tokens", json={"label": "Start page", "group_id": gid, "scopes": ["read"]}
+            ).json()["id"],
         }
         self.before = self.bert.get(f"{base}/export.json").json()
         # Anna's own group, to try Bert's object IDs inside a group she belongs to
