@@ -12,7 +12,7 @@ import { OidcButton } from '../components/OidcButton';
 import { useCallbackParams } from '../hooks/useCallbackParams';
 import { callbackErrorText } from '../lib/oidc';
 
-export function LoginPage({ title = APP_NAME, notice }: { title?: string; notice?: string }) {
+export function LoginPage({ title = APP_NAME, notice, error }: { title?: string; notice?: string; error?: string }) {
   const t = useT();
   const meta = useMeta();
   const queryClient = useQueryClient();
@@ -20,7 +20,8 @@ export function LoginPage({ title = APP_NAME, notice }: { title?: string; notice
   const [password, setPassword] = useState('');
   // Coming back from the provider with an error (/login#error=oidc_no_account)
   const callback = useCallbackParams();
-  const callbackError = callbackErrorText(callback.error);
+  // …or the login at the provider could not start (opened with ?via=provider)
+  const callbackError = callbackErrorText(callback.error) || error;
   const passwords = meta.data?.password_login !== false;
   const oidc = !!meta.data?.oidc;
   const login = useMutation({

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0 – 2026-12-16
+
+Opened from other apps, logged in.
+
+- **Opened from another app, logged in:** with `?via=provider` in the address, fahrma starts the login at the provider right away instead of showing its login page, and comes back to the page that was asked for. vorzimma, the household's overview, opens fahrma this way. A failed login ends on the login page with its message, once. See [Login through your own provider](docs/oidc.md#opened-from-another-app-viaprovider).
+- A login at the provider now always comes back to the page it started from, not to the start page.
+
 ## 0.12.0 – 2026-11-27
 
 Beta hardening: a security log of logins and account changes, settings that no longer fail silently, updates tested from 0.3.0, signed images, and a more accessible, lighter app.

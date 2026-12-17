@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigationType, useParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '../lib/types';
 import { ME_KEY, useMe } from '../hooks/useMe';
 import { SessionContext } from '../hooks/useSession';
 import { useSetupStatus } from '../hooks/useSetupStatus';
+import { useMeta } from '../hooks/useMeta';
+import { useOidcLabel } from '../hooks/useOidcLabel';
+import { useViaProvider } from '../hooks/useViaProvider';
+import { errorText } from '../lib/api';
+import { loginReturnPath, startOidc } from '../lib/oidc';
 import { isValidGroupId } from '../hooks/useGroupData';
 import { LoginPage } from '../pages/LoginPage';
 import { SetupPage } from '../pages/SetupPage';
@@ -26,6 +31,9 @@ export function AppLayout() {
   // The last signed-in state: if the session expires, the page stays (with its input) behind the login dialog
   const [lastMe, setLastMe] = useState<Me | null>(null);
   if (me.data && me.data !== lastMe) setLastMe(me.data);
+  const [via, viaDone] = useViaProvider();
+  // Signed in for real (not only the account this device kept): nothing left to pass through
+  if (via && me.data && me.isFetchedAfterMount) viaDone();
   const lastUserId = useRef<number | null>(null);
   useEffect(() => {
     if (lastMe) lastUserId.current = lastMe.id;
@@ -70,19 +78,46 @@ export function AppLayout() {
       <>
         <SignedIn me={lastMe} />
         <div className="overlay">
-          <LoginPage notice={t.app.sessionExpired} />
+          {via ? <PassThrough notice={t.app.sessionExpired} /> : <LoginPage notice={t.app.sessionExpired} />}
         </div>
       </>
     );
   }
-  return <SignedOut />;
+  return <SignedOut via={via} />;
 }
 
 /** Login, or the first-run setup while the instance has no account yet. */
-function SignedOut() {
+function SignedOut({ via }: { via: boolean }) {
   const setup = useSetupStatus();
   if (setup.isPending) return <main className="center"><Loading /></main>;
-  return setup.data?.needed ? <SetupPage /> : <LoginPage />;
+  if (setup.data?.needed) return <SetupPage />;
+  return via ? <PassThrough /> : <LoginPage />;
+}
+
+/**
+ * Opened from another app with ?via=provider and no session: the login at the provider starts at
+ * once and comes back to this page. Without a provider, or when it cannot start, the login page
+ * shows why; a failed login comes back to /login#error=…, without the parameter, so never twice.
+ */
+function PassThrough({ notice }: { notice?: string }) {
+  const t = useT();
+  const meta = useMeta();
+  const provider = useOidcLabel();
+  const { pathname } = useLocation();
+  const oidc = !!meta.data?.oidc;
+  const { mutate, isError, error } = useMutation({
+    mutationFn: (returnTo: string) => startOidc('/v1/auth/oidc/start', { purpose: 'login', return_to: returnTo }),
+  });
+  const started = useRef(false);
+  useEffect(() => {
+    if (!oidc || started.current) return;
+    started.current = true;
+    mutate(loginReturnPath(pathname));
+  }, [oidc, mutate, pathname]);
+
+  if (meta.isPending) return <main className="center"><Loading /></main>;
+  if (!oidc || isError) return <LoginPage notice={notice} error={isError ? errorText(error) : undefined} />;
+  return <main className="center"><p role="status">{t.oidc.redirecting(provider)}</p></main>;
 }
 
 function SignedIn({ me }: { me: Me }) {
