@@ -1,0 +1,41 @@
+"""The day of a group for other apps (GET /groups/{id}/today): stable, see app/api/contract.py."""
+
+from datetime import date, datetime
+
+from pydantic import BaseModel
+
+
+class TodayReservation(BaseModel):
+    car: str
+    # Wall-clock times in the group's time zone, to the minute
+    starts_at: datetime
+    ends_at: datetime
+    # Who reserved it
+    name: str
+    # Reserved by the owner of the key (or the logged-in person)
+    mine: bool
+
+
+class TodayTrip(BaseModel):
+    """A trip that is still running: it has a start but no end km yet."""
+
+    car: str
+    date: date
+    start_km: int
+    name: str
+    mine: bool
+
+
+class TodayBalance(BaseModel):
+    # What is not settled yet, as of the asked day: > 0 receives money, < 0 has to pay
+    cents: int
+    currency: str
+
+
+class Today(BaseModel):
+    date: date
+    # Reservations from the asked day to the end of tomorrow, the earliest first
+    reservations: list[TodayReservation]
+    open_trips: list[TodayTrip]
+    # Only the person's own balance, never anyone else's; None when it cannot be worked out now
+    balance: TodayBalance | None

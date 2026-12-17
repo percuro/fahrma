@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_default_timezone_name, get_invite_expiry_days, get_public_url, is_valid_timezone
 from app.errors import AppError
+from app.models.api_token import ApiToken
 from app.models.audit import AuditEntry
 from app.models.car import Car
 from app.models.expense import Expense
@@ -243,6 +244,8 @@ def delete_group_data(db: Session, group_id: int) -> None:
     trip_ids = select(Trip.id).where(Trip.group_id == group_id)
     settlement_ids = select(Settlement.id).where(Settlement.group_id == group_id)
     member_ids = list(db.scalars(select(Membership.user_id).where(Membership.group_id == group_id)))
+    # Keys for other apps reach only this group
+    db.execute(delete(ApiToken).where(ApiToken.group_id == group_id))
     db.execute(delete(Receipt).where(Receipt.group_id == group_id))
     receipt_store.remove_after_commit(db, group_id=group_id)
     db.execute(delete(Expense).where(Expense.group_id == group_id))

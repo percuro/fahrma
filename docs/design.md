@@ -88,6 +88,10 @@ The photos are files next to the database, not rows in it: the database stays sm
 
 A photo is evidence, not an amount, so it can still be added to a settled entry; removing one is only possible until the entry is settled, like changing it. Without a connection photos wait on the device with the entry's draft – in IndexedDB, since localStorage is far too small – and go after it, each with its own `Idempotency-Key`. Storage is the one limit that grows with use, so it is part of a group's plan, and like every limit it never deletes anything: a full group only cannot add more until it deletes old photos or gets a bigger plan.
 
+## Keys for other apps
+
+A household's start page should know who has the car and where the person stands, without a login of its own in fahrma. A key opens exactly one address, the day of one group, and nothing else: every route a key may reach is listed, a new route stays closed until it is added, and a test tries every route with a key. The day is read for the person the key belongs to. Reservations and running trips are what every member sees in the app anyway; money is only that person's own balance, because a start page may hang where others read along who are not in the group. Keys cannot write: recording trips stays in the app, where it is clear who did it.
+
 ## Accessibility
 
 Large labelled touch targets, visible keyboard focus, state shown as text and not by colour alone, layouts that work with large text, and light and dark colour schemes following the system setting. On iPhone and iPad the text follows the system text size, because an installed web app has no browser zoom. The rules behind this, and the look of the app, are described in the [design language](design-language.md); what is built in and how it is checked is in [Accessibility](accessibility.md).

@@ -1,3 +1,4 @@
+from app.models.api_token import ApiToken
 from app.models.audit import AuditEntry
 from app.models.car import Car
 from app.models.expense import Expense
@@ -15,6 +16,7 @@ from app.models.trip import Trip, TripExternalPayment, TripShare
 from app.models.user import OidcIdentity, User, UserSession
 
 __all__ = [
+    "ApiToken",
     "AuditEntry",
     "Car",
     "Expense",

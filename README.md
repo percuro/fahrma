@@ -24,6 +24,7 @@ Shared cars run on trust. fahrma is a small, self-hosted cost tracker for cars s
 - **Your data stays yours:** change your password, see and log out your devices, download everything about you, or delete your account – your trips stay anonymously, so the others' balances keep adding up. Operators can have unused accounts deleted after a warning.
 - **Instance administration:** accounts, roles, invitation and password-reset links and a security log of logins and account changes – without seeing anybody's trips. Everyone sees their own account's security events. Optional open registration, operator links (imprint, privacy, terms) and limits for hosting it for others.
 - **Plans per group** for hosting it for others: a free and a paid plan, say, each with its own limits; members see theirs on the group page. fahrma handles no money – you set plans by hand or let your own billing service do it through the [operator API](docs/operator-api.md). A plan that ends never locks anyone out.
+- **Keys for other apps:** a household's start page such as vorzimma or Home Assistant can read who has the car today and tomorrow, running trips and the person's own balance, with a key that can do nothing else. See [docs/api.md](docs/api.md).
 - **German and English**, currency and time zone per group.
 - **Installable web app** for iPhone, Android and desktop, light and dark.
 - **Small footprint:** one container, one SQLite file, no external services (a mail server only if you want e-mail; push goes through the browsers' own services).
@@ -47,6 +48,7 @@ Then point a TLS reverse proxy at `127.0.0.1:8000` and open `https://cars.exampl
 - [Configuration](docs/configuration.md): all environment variables
 - [Login through your own provider](docs/oidc.md): OpenID Connect with Authelia, Authentik, Pocket ID and others
 - [Hosting for others](docs/hosting-for-others.md): checklist when strangers use your instance, plans per group
+- [Keys for other apps](docs/api.md): what another app can read, and how
 - [Operator API](docs/operator-api.md): setting plans from your own billing service
 - [How it calculates](docs/calculation.md): rates, splits, rounding, transfers, with an example
 - [Development](docs/development.md): running and testing from source
@@ -58,11 +60,13 @@ Then point a TLS reverse proxy at `127.0.0.1:8000` and open `https://cars.exampl
 
 - ~~**0.11** login via OpenID Connect~~ ✓
 - ~~**0.12** beta hardening: security log, tested updates, signed images, accessibility~~ ✓
+- ~~**0.13** opened from other apps, logged in~~ ✓
+- ~~**0.14** keys for other apps~~ ✓
 - **1.0** stable API and configuration
 
-## Sibling project
+## Sibling projects
 
-[pomale](https://github.com/percuro/pomale) is a habit tracker by the same author: hosted the same way, under the same license, and built with the same [design language](docs/design-language.md) in a different character.
+[pomale](https://github.com/percuro/pomale), a habit tracker, and [kochma](https://github.com/percuro/kochma), recipes, meal plan, shopping and pantry, are by the same author: hosted the same way, under the same license, and built with the same [design language](docs/design-language.md) in a different character.
 
 ## License
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0 – 2026-12-17
+
+Keys for other apps.
+
+- **Keys for other apps:** in the profile, a person creates a key that reads one group's day: reservations of today and tomorrow, trips still running, and their own balance – never anyone else's (`GET /api/v1/groups/{id}/today`, or tomorrow with `?date=`). It can do nothing else. vorzimma, the household's overview, shows its card *Car* with it. Revoking takes effect at once; creating and revoking appear in the security log, wrong keys among the failed attempts. See [Keys for other apps](docs/api.md).
+- The OpenAPI document marks what is stable for other apps; a test keeps it compatible.
+- Database: migration 0013 adds the keys.
+
 ## 0.13.0 – 2026-12-16
 
 Opened from other apps, logged in.
