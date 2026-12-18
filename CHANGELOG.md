@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0 – 2026-12-18
+
+The way back to vorzimma.
+
+- **Fixed:** opened with `?via=provider` by someone already signed in, the start page stayed blank: taking the parameter off the address undid the start's redirect to the group. The marks of another app now leave the address before the app starts.
+- **The way back to vorzimma:** with `VORZIMMA_URL` set, a tab that vorzimma opened (`from=home` in the address) shows *vorzimma* with an arrow before the word mark, a link to that address. It stays while the tab stays in fahrma, also through a login at the provider. Opened on its own, fahrma shows no such link, and the address of the link only ever comes from the setting. See [Opened from another app](docs/oidc.md#opened-from-another-app-viaprovider).
+- Design language v5.
+- No migration.
+
 ## 0.14.0 – 2026-12-17
 
 Keys for other apps.

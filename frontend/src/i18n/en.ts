@@ -42,6 +42,7 @@ export const en: Messages = {
     group: 'Group',
     calendar: 'Calendar',
     profile: 'Profile',
+    backHome: (name: string) => `Back to ${name}`,
     switchGroup: 'Switch group',
     admin: 'Instance administration',
   },

@@ -46,6 +46,7 @@ export const de = {
     group: 'Gruppe',
     calendar: 'Kalender',
     profile: 'Profil',
+    backHome: (name: string) => `Zurück zu ${name}`,
     switchGroup: 'Gruppe wechseln',
     admin: 'Verwaltung der Instanz',
   },
