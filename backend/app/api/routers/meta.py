@@ -9,6 +9,7 @@ from app.config import (
     get_operator_links,
     get_plans,
     get_registration_mode,
+    get_vorzimma_url,
     mail_enabled,
     password_login_enabled,
     receipts_enabled,
@@ -43,4 +44,5 @@ def meta(db: Session = Depends(get_db)):
         receipts=receipts_enabled(),
         password_login=password_login_enabled(),
         oidc=OidcMeta(label=oidc.label) if oidc is not None else None,
+        vorzimma_url=get_vorzimma_url(),
     )

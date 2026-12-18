@@ -61,6 +61,15 @@ class ConfigTest(unittest.TestCase):
         with self.env(PUBLIC_URL="https://x.org", DEFAULT_TIMEZONE="Mars/Base"), self.assertRaises(config.ConfigError):
             config.validate()
 
+    def test_vorzimma_url(self):
+        with self.env():
+            self.assertIsNone(config.get_vorzimma_url())
+        with self.env(VORZIMMA_URL="https://home.example.org"):
+            self.assertEqual(config.get_vorzimma_url(), "https://home.example.org")
+        for bad in ("home.example.org", "javascript:alert(1)", "https://"):
+            with self.env(PUBLIC_URL="https://x.org", VORZIMMA_URL=bad), self.assertRaises(config.ConfigError):
+                config.validate()
+
     def test_oidc_settings(self):
         with self.env(OIDC_ISSUER="", OIDC_CLIENT_ID=""):
             self.assertIsNone(config.get_oidc_settings())

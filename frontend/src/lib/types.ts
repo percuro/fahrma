@@ -299,6 +299,8 @@ export interface Meta {
   password_login?: boolean;
   /** Login through an OIDC provider; null = not set up. label: name on the button */
   oidc?: { label: string | null } | null;
+  /** The household's overview (since 0.15); opened from there, the top bar links back */
+  vorzimma_url?: string | null;
 }
 
 export interface DeviceSession {

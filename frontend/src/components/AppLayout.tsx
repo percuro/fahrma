@@ -21,7 +21,8 @@ import { clearCache } from '../lib/offline-cache';
 import { removeUserDrafts } from '../lib/outbox';
 import { discardUserPhotos } from '../lib/photo-outbox';
 import { unsubscribeLocally } from '../lib/push';
-import { CalendarIcon, HomeIcon, ListIcon, ScaleIcon, UserIcon, UsersIcon } from './Icons';
+import { CalendarIcon, ChevronLeftIcon, HomeIcon, ListIcon, ScaleIcon, UserIcon, UsersIcon } from './Icons';
+import { openedFromHome } from '../lib/entry';
 import { BrandMark } from './BrandMark';
 
 export function AppLayout() {
@@ -131,6 +132,7 @@ function SignedIn({ me }: { me: Me }) {
     <SessionContext.Provider value={me}>
       <a className="skip-link" href="#content">{t.nav.skip}</a>
       <header className="topbar">
+        <HomeLink />
         <NavLink to="/" className="brand"><BrandMark />{APP_NAME}</NavLink>
         {inGroup && (
           <nav className="appnav" aria-label={t.nav.areas}>
@@ -155,6 +157,22 @@ function SignedIn({ me }: { me: Me }) {
         <Outlet />
       </main>
     </SessionContext.Provider>
+  );
+}
+
+/**
+ * The way back to the household's overview: only in a tab opened from there (lib/entry.ts), and
+ * only to the address the operator configured (VORZIMMA_URL), never one from the request.
+ */
+function HomeLink() {
+  const t = useT();
+  const url = useMeta().data?.vorzimma_url;
+  if (!url || !openedFromHome()) return null;
+  return (
+    <a className="home-link" href={url} aria-label={t.nav.backHome('vorzimma')}>
+      <ChevronLeftIcon />
+      vorzimma
+    </a>
   );
 }
 
