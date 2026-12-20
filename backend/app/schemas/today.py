@@ -6,6 +6,8 @@ from pydantic import BaseModel
 
 
 class TodayReservation(BaseModel):
+    # Its page in the app: /g/{group}/reservation/{id}
+    id: int
     car: str
     # Wall-clock times in the group's time zone, to the minute
     starts_at: datetime
@@ -19,6 +21,8 @@ class TodayReservation(BaseModel):
 class TodayTrip(BaseModel):
     """A trip that is still running: it has a start but no end km yet."""
 
+    # Its page in the app: /g/{group}/trip/{id}
+    id: int
     car: str
     date: date
     start_km: int

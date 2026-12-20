@@ -14,12 +14,13 @@ class TodayTest(GroupSetupMixin, unittest.TestCase):
         self.assertEqual(response.status_code, expect, response.text)
         return response.json()
 
-    def reserve(self, start: str, end: str, user_id: int) -> None:
+    def reserve(self, start: str, end: str, user_id: int) -> int:
         response = self.alex.post(
             f"{self.base}/reservations",
             json={"car_id": self.car_id, "user_id": user_id, "starts_at": start, "ends_at": end},
         )
         self.assertEqual(response.status_code, 201, response.text)
+        return response.json()["id"]
 
     def test_reservations_until_the_end_of_tomorrow_marked_mine(self):
         self.reserve("2026-11-24T13:00", "2026-11-24T15:00", self.sam_id)
@@ -37,6 +38,16 @@ class TodayTest(GroupSetupMixin, unittest.TestCase):
         tomorrow = self.today(query="?date=2026-11-25")
         self.assertEqual([r["starts_at"] for r in tomorrow["reservations"]], ["2026-11-25T08:00:00"])
         self.assertEqual([r["mine"] for r in self.today(self.sam)["reservations"]], [True, False])
+
+    def test_entries_carry_the_number_of_their_page(self):
+        later = self.reserve("2026-11-25T08:00", "2026-11-25T09:30", self.alex_id)
+        sooner = self.reserve("2026-11-24T13:00", "2026-11-24T15:00", self.sam_id)
+        running = self.trip(self.sam, 10000, None, [(self.sam_id, 1)], day="2026-11-24")["id"]
+        day = self.today()
+        self.assertEqual([r["id"] for r in day["reservations"]], [sooner, later])
+        self.assertEqual([t["id"] for t in day["open_trips"]], [running])
+        # What the number leads to can be read by every member of the group, not only by who recorded it
+        self.assertEqual(self.alex.get(f"{self.base}/trips/{running}").status_code, 200)
 
     def test_a_running_trip(self):
         self.trip(self.sam, 10000, None, [(self.sam_id, 1)], day="2026-11-24")
