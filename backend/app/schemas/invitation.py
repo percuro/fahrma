@@ -127,3 +127,5 @@ class MetaRead(BaseModel):
     # Since 0.11: passwords can be used (PASSWORD_LOGIN), and the OIDC provider if one is set up
     password_login: bool = True
     oidc: OidcMeta | None = None
+    # Since 0.15: the household's overview (VORZIMMA_URL); opened from there, a link leads back
+    vorzimma_url: str | None = None
