@@ -39,7 +39,9 @@ export function carNow(car: Car, { trips, reservations, drafts, now }: Known): C
     return d.entityId === null && body.car_id === car.id && body.end_km === null;
   });
   if (started) return { kind: 'started', draftId: started.id, trip: started.body };
-  if (!trips) return car.open_trip_id !== null ? { kind: 'out', trip: null } : { kind: 'unknown' };
+  // The list holds only the newest trips: an open one that is not in it is still open
+  if (car.open_trip_id !== null && !trips?.some((x) => x.id === car.open_trip_id)) return { kind: 'out', trip: null };
+  if (!trips) return { kind: 'unknown' };
   if (!reservations) return { kind: 'unknown' };
   const own = reservations
     .filter((x) => x.car_id === car.id && minute(x.ends_at) > now)

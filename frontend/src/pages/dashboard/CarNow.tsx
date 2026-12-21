@@ -113,7 +113,13 @@ function Out({ car, state }: { car: Car; state: Now }) {
     );
   }
   if (state.kind !== 'out') return null;
-  return state.trip ? <Running key={state.trip.id} trip={state.trip} car={car} /> : <Head car={car} />;
+  if (state.trip) return <Running key={state.trip.id} trip={state.trip} car={car} />;
+  return (
+    <>
+      <Head car={car} />
+      <p className="m-0"><Link className="button" to={`/g/${gid}/trip/${car.open_trip_id}`}>{d.openTrip}<ChevronRightIcon /></Link></p>
+    </>
+  );
 }
 
 function Head({ car }: { car: Car }) {

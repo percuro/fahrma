@@ -27,6 +27,13 @@ describe('what the car is doing now', () => {
     expect(carNow({ ...car, open_trip_id: 7 }, { ...known, trips: undefined })).toEqual({ kind: 'out', trip: null });
   });
 
+  it('an open trip older than the listed ones still counts, a finished one does not', () => {
+    const listed = [trip({ id: 300, end_km: 130, km: 30 })];
+    expect(carNow({ ...car, open_trip_id: 7 }, { ...known, trips: listed })).toEqual({ kind: 'out', trip: null });
+    // The car was loaded before the trip ended, the list after it
+    expect(carNow({ ...car, open_trip_id: 300 }, { ...known, trips: listed }).kind).toBe('free');
+  });
+
   it('a trip started on this device counts before it is sent', () => {
     const started = draft({ body: { car_id: 1, date: '2026-12-21', start_km: 100, end_km: null, note: null, shares: [], external: [] } });
     expect(carNow(car, { ...known, drafts: [started] })).toMatchObject({ kind: 'started', draftId: 'd' });
