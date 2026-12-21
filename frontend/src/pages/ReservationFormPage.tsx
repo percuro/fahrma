@@ -137,7 +137,7 @@ function ReservationForm({ group, cars, reservation }: { group: Group; cars: Car
       {over && <div className="notice">{r.over}</div>}
       {!over && !mayChange && <div className="notice">{r.notYours}</div>}
       {!online && !readOnly && <div className="notice">{r.offline}</div>}
-      <form className="form" onSubmit={submit} aria-describedby={error ? 'reservation-error' : undefined}>
+      <form className="card form" onSubmit={submit} aria-describedby={error ? 'reservation-error' : undefined}>
         <fieldset disabled={readOnly} className="form plain">
           <CarSelect cars={cars} value={carId} onChange={setCarId} />
           <MemberSelect label={r.forWhom} members={group.members} value={userId} onChange={setUserId} />

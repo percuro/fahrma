@@ -18,6 +18,8 @@ export interface Format {
   /** Money with sign for balances: +12,50 € / −3,00 € */
   signedMoney(cents: number): string;
   km(km: number | null | undefined): string;
+  /** A whole number alone, for a figure with its unit beside it: "1.234" */
+  number(value: number): string;
   /** Cost per km, e.g. "0,300 €/km" */
   rate(centsPerKm: number | null | undefined): string;
   date(iso: string | null | undefined): string;
@@ -29,8 +31,14 @@ export interface Format {
   per100km(milli: number, km: number, unit: string): string;
   /** Short month name for "2026-03", or the year itself for "2026"; narrow: "M" */
   period(period: string, narrow?: boolean): string;
+  /** Name of the month of "2026-12": "Dezember" */
+  month(period: string): string;
+  /** Day and month in words: "21. November" */
+  dayMonth(day: string): string;
   /** Short weekday and date for "2026-12-01": "Di., 01.12." / "Tue 01/12" */
   weekday(day: string): string;
+  /** One letter for the weekday, under a row of days: "D" */
+  weekdayLetter(day: string): string;
   /** Wall-clock time of "2026-12-01T08:00": "08:00" */
   time(local: string): string;
   /** Date and time of a wall-clock time: "01.12.2026, 08:00" */
@@ -72,8 +80,11 @@ export function createFormat(lang: Language, currency = 'EUR'): Format {
   const upToOneDecimal = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1 });
   const months = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
   const narrowMonths = new Intl.DateTimeFormat(locale, { month: 'narrow', timeZone: 'UTC' });
+  const longMonths = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
+  const longDays = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
   const dates = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
   const weekdays = new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+  const letters = new Intl.DateTimeFormat(locale, { weekday: 'narrow', timeZone: 'UTC' });
   const times = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
   const moments = new Intl.DateTimeFormat(locale, {
     day: '2-digit',
@@ -96,6 +107,7 @@ export function createFormat(lang: Language, currency = 'EUR'): Format {
     money: (cents) => (cents === null || cents === undefined ? DASH : money.format(cents / 100)),
     signedMoney: (cents) => `${cents > 0 ? '+' : ''}${money.format(cents / 100)}`,
     km: (km) => (km === null || km === undefined ? DASH : `${integer.format(Math.round(km))} km`),
+    number: (value) => integer.format(value),
     rate: (centsPerKm) => (centsPerKm === null || centsPerKm === undefined ? DASH : `${rate.format(centsPerKm / 100)}/km`),
     date: (iso) => {
       if (!iso) return DASH;
@@ -110,7 +122,10 @@ export function createFormat(lang: Language, currency = 'EUR'): Format {
       if (!m) return narrow ? `’${String(y).slice(2)}` : String(y);
       return (narrow ? narrowMonths : months).format(new Date(Date.UTC(y, m - 1, 1)));
     },
+    month: (period) => longMonths.format(wallClock(`${period.slice(0, 7)}-01T00:00`)),
+    dayMonth: (day) => longDays.format(wallClock(`${day.slice(0, 10)}T00:00`)),
     weekday,
+    weekdayLetter: (day) => letters.format(wallClock(`${day.slice(0, 10)}T00:00`)),
     time,
     dateTime: (local) => `${dates.format(wallClock(local))}, ${time(local)}`,
     moment: (utc) => moments.format(new Date(/[zZ]|[+-]\d\d:\d\d$/.test(utc) ? utc : `${utc}Z`)),

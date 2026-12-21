@@ -35,7 +35,7 @@ function TripList() {
   if (state) return state;
   if (trips.data!.length === 0) return <p className="subtle">{t.dashboard.noTrips}</p>;
   return (
-    <ul className="list card">
+    <ul className="group">
       {trips.data!.map((trip) => <li key={trip.id}><TripRow trip={trip} /></li>)}
     </ul>
   );
@@ -65,7 +65,7 @@ function FuelList() {
   if (fuel.data!.length === 0) return <p className="subtle">{t.fuel.noEntries}</p>;
   const multiCar = cars.data!.length > 1;
   return (
-    <ul className="list card">
+    <ul className="group">
       {fuel.data!.map((entry) => {
         const car = cars.data!.find((c) => c.id === entry.car_id);
         const meta = [
@@ -81,9 +81,11 @@ function FuelList() {
                 <span className="title">{name(entry.paid_by_user_id)}</span>
                 <div className="meta">{meta.join(' · ')}</div>
               </span>
-              <span className="num">{f.money(entry.amount_cents)}</span>
               <HasReceipt count={entry.receipts?.length ?? 0} />
-              {entry.settlement_id !== null && <span className="badge">{t.common.settled}</span>}
+              <span className="row-end">
+                <span className="num">{f.money(entry.amount_cents)}</span>
+                {entry.settlement_id !== null && <span className="badge">{t.common.settled}</span>}
+              </span>
             </Link>
           </li>
         );
@@ -103,7 +105,7 @@ function ExpenseList() {
   if (state) return state;
   if (expenses.data!.length === 0) return <p className="subtle">{x.noEntries}</p>;
   return (
-    <ul className="list card">
+    <ul className="group">
       {expenses.data!.map((e) => (
         <li key={e.id}>
           <Link className="row" to={`/g/${gid}/expense/${e.id}`}>
@@ -117,9 +119,11 @@ function ExpenseList() {
                 ].join(' · ')}
               </div>
             </span>
-            <span className="num">{f.money(e.amount_cents)}</span>
             <HasReceipt count={e.receipts?.length ?? 0} />
-            {e.settlement_id !== null && <span className="badge">{t.common.settled}</span>}
+            <span className="row-end">
+              <span className="num">{f.money(e.amount_cents)}</span>
+              {e.settlement_id !== null && <span className="badge">{t.common.settled}</span>}
+            </span>
           </Link>
         </li>
       ))}

@@ -122,7 +122,7 @@ function FuelForm({ group, cars, entry, recentTrips, draft }: {
       <h1>{title}</h1>
       {draft && <DraftNotice draft={draft} />}
       {readOnly && <div className="notice">{t.fuel.settledNotice}</div>}
-      <form className="form" onSubmit={submit}>
+      <form className="card form" onSubmit={submit}>
         <fieldset disabled={readOnly} className="form plain">
           <CarSelect cars={cars} value={carId} onChange={setCarId} />
           <div className="grid-2">
