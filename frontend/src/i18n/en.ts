@@ -918,6 +918,7 @@ export const en: Messages = {
     thisWeek: 'Today',
     weekOf: (from: string, to: string) => `${from} – ${to}`,
     free: 'free',
+    out: (since: string, km: string) => `out since ${since}, from ${km}`,
     now: 'now',
     today: 'today',
     upcoming: 'Reservations',
