@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.1 – 2026-12-21
+
+- **Fixed: the calendar no longer calls the car free while a trip is open.** Today's entry shows the trip without end km instead (who, since when, from which km) and opens it.
+- No migration.
+
 ## 0.17.0 – 2026-12-21
 
 - **Several days for other apps:** `GET /api/v1/groups/{id}/days?from=&to=` answers for up to 62 days: the reservations that touch them, and how many trips were recorded. vorzimma, the household's overview, shows the week and the month with it. A key that may read can read it as well, also one created before; it sees nothing that every member of the group does not see in the app. Only added: earlier answers stay as they were. There is no money in it. See [Keys for other apps](docs/api.md).

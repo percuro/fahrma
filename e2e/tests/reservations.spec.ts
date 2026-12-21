@@ -84,3 +84,21 @@ test('starting a trip shows who has the car reserved right now', async ({ page, 
   await page.goto(`/g/${group.id}/trip/new`);
   await expect(page.getByRole('status').filter({ hasText: 'gerade für Nachbar reserviert' })).toBeVisible();
 });
+
+test('the calendar does not call a car free while a trip is open', async ({ page, request }) => {
+  const { group, car, me } = await createGroupWithCar(request);
+  const calendar = `/g/${group.id}/calendar`;
+  await page.goto(calendar);
+  const day = page.locator('section.day').filter({ hasText: 'heute' });
+  await expect(day.getByRole('link', { name: 'frei' })).toBeVisible();
+
+  const response = await request.post(`/api/v1/groups/${group.id}/trips`, {
+    data: { car_id: car.id, date: await today(request), start_km: 10000, end_km: null, note: null, shares: [{ user_id: me, weight: 1 }], external: [] },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  await page.reload();
+  await expect(day.getByRole('link', { name: /unterwegs seit .*, ab 10\.000 km.*jetzt/ })).toBeVisible();
+  await expect(day.getByRole('link', { name: 'frei' })).toHaveCount(0);
+  await day.getByRole('link', { name: /unterwegs/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/g/${group.id}/trip/\\d+$`));
+});

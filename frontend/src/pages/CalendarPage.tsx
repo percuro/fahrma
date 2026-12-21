@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import type { Car, Group, Reservation } from '../lib/types';
+import type { Car, Group, Reservation, Trip } from '../lib/types';
 import { addDays, coversDay, nowIn, todayIn, weekStart } from '../lib/dates';
-import { useCars, useGroup, useGroupId, useMemberNames, useReservations } from '../hooks/useGroupData';
+import { useCars, useGroup, useGroupId, useMemberNames, useReservations, useTrips } from '../hooks/useGroupData';
 import { useFormat } from '../hooks/useFormat';
 import { useT } from '../i18n';
 import { queryState } from '../components/queryState';
@@ -30,6 +30,9 @@ function Calendar({ group, cars }: { group: Group; cars: Car[] }) {
   const activeCars = cars.filter((c) => !c.archived);
   const car = activeCars.find((c) => c.id === Number(params.get('car'))) ?? null;
   const reservations = useReservations({ from: week, to: last }, car?.id);
+  const trips = useTrips();
+  // A car that is out is not free today, whatever is reserved
+  const out = (trips.data ?? []).filter((x) => x.end_km === null && (car ? x.car_id === car.id : activeCars.some((c) => c.id === x.car_id)));
 
   const choose = (next: { week?: string; car?: number | null }) => {
     const carId = next.car === undefined ? car?.id : next.car;
@@ -71,16 +74,16 @@ function Calendar({ group, cars }: { group: Group; cars: Car[] }) {
           <button type="button" className="button small" onClick={() => choose({ week: today })}>{r.thisWeek}</button>
         )}
       </div>
-      {queryState([reservations], !!reservations.data) ?? (
+      {queryState([reservations, trips], !!(reservations.data && trips.data)) ?? (
         <Week week={week} today={today} group={group} cars={cars} carId={car?.id ?? null} showCar={!car && activeCars.length > 1}
-          reservations={reservations.data!} />
+          reservations={reservations.data!} out={out} />
       )}
     </>
   );
 }
 
-function Week({ week, today, group, cars, carId, showCar, reservations }: {
-  week: string; today: string; group: Group; cars: Car[]; carId: number | null; showCar: boolean; reservations: Reservation[];
+function Week({ week, today, group, cars, carId, showCar, reservations, out }: {
+  week: string; today: string; group: Group; cars: Car[]; carId: number | null; showCar: boolean; reservations: Reservation[]; out: Trip[];
 }) {
   const t = useT();
   const r = t.reservation;
@@ -94,6 +97,7 @@ function Week({ week, today, group, cars, carId, showCar, reservations }: {
   return (
     <>
       {days.map((day) => {
+        const outNow = day === today ? out : [];
         const onDay = reservations.filter((x) => coversDay(x.starts_at, x.ends_at, day));
         return (
           <section key={day} className="day" aria-label={f.weekday(day)}>
@@ -102,6 +106,17 @@ function Week({ week, today, group, cars, carId, showCar, reservations }: {
               {day === today && <span className="badge accent">{r.today}</span>}
             </h2>
             <ul className="list card">
+              {outNow.map((x) => (
+                <li key={`trip-${x.id}`}>
+                  <Link className="row" to={`/g/${gid}/trip/${x.id}`}>
+                    <span className="main">
+                      <span className="title">{name(x.shares[0]?.user_id)}</span>
+                      <div className="meta">{[r.out(f.weekday(x.date), f.km(x.start_km)), showCar ? carName(x.car_id) : null].filter(Boolean).join(' · ')}</div>
+                    </span>
+                    <span className="badge accent">{r.now}</span>
+                  </Link>
+                </li>
+              ))}
               {onDay.map((x) => {
                 const sameDay = x.starts_at.slice(0, 10) === x.ends_at.slice(0, 10);
                 const when = sameDay ? `${f.time(x.starts_at)}–${f.time(x.ends_at)}` : f.span(x.starts_at, x.ends_at);
@@ -118,7 +133,7 @@ function Week({ week, today, group, cars, carId, showCar, reservations }: {
                   </li>
                 );
               })}
-              {onDay.length === 0 && (
+              {onDay.length === 0 && outNow.length === 0 && (
                 <li className="row subtle">
                   <Link className="main" to={`/g/${gid}/reservation/new?date=${day}${carId ? `&car=${carId}` : ''}`}>{r.free}</Link>
                 </li>

@@ -928,6 +928,7 @@ export const de = {
     thisWeek: 'Heute',
     weekOf: (from: string, to: string) => `${from} – ${to}`,
     free: 'frei',
+    out: (since: string, km: string) => `unterwegs seit ${since}, ab ${km}`,
     now: 'jetzt',
     today: 'heute',
     upcoming: 'Reservierungen',
