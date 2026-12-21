@@ -57,14 +57,14 @@ body::before {
 .row-end { display: grid; justify-items: end; gap: 2px; flex: none; }
 .field > .hint { font-weight: 400; }
 .chips + .hint { margin: var(--space-2) 0 0; }
-summary.link-button { padding-left: 0; }
+summary.link-button, .card.login .link-button { padding-left: 0; }
 th, td { border-bottom-color: var(--hair); }
 .share { min-width: 3rem; text-align: right; }
 
 /* ---------- Signed out ---------- */
 .card.login { width: 100%; max-width: 24rem; display: grid; gap: var(--space-4); box-shadow: var(--float); }
-/* The card stands in the light of the car: ink above, the page below */
-.center:has(> .card.login) { background: radial-gradient(34rem 13rem at 50% 45vh, color-mix(in srgb, var(--sun) 24%, transparent), transparent), linear-gradient(var(--chrome) 45vh, transparent 45vh); }
+/* The ink of the top bar, down to the middle of the card */
+.center:has(> .card.login) { background: linear-gradient(var(--chrome) 45vh, transparent 45vh); }
 .overlay .center:has(> .card.login) { background: none; }
 .card.login h1 { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .card.login h1 svg { width: 1.75rem; height: 1.75rem; color: var(--lit-2); }
