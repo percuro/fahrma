@@ -76,9 +76,13 @@ test('the window title follows the page, the navigation follows the width', asyn
   const navigation = page.getByRole('navigation', { name: 'Bereiche' });
   const position = () => navigation.evaluate((element) => getComputedStyle(element).position);
   // Phone and tablet: at the bottom, within reach of the thumb; wide window: in the top bar
-  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await open(page, overview);
   expect(await position()).toBe('fixed');
+  // Fixed to the window, not to the top bar around it
+  const box = (await navigation.boundingBox())!;
+  expect(box.y).toBeGreaterThan(844 / 2);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
   await expect(navigation.getByRole('link', { name: 'Übersicht' })).toHaveAttribute('aria-current', 'page');
   await page.setViewportSize({ width: 1000, height: 800 });
   expect(await position()).toBe('static');

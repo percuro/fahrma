@@ -14,9 +14,10 @@ body { font-variant-numeric: tabular-nums; }
 html { background: radial-gradient(90rem 26rem at 50% -8rem, color-mix(in srgb, var(--sun) 6%, transparent), transparent) no-repeat var(--bg); }
 /*
  * The dark top bar stays ink up to the edges in both schemes: browsers take the colour of their own
- * bars from it. Without the blur of glass.css, too: it would hold the navigation inside the bar.
+ * bars from it. So it needs no layer of glass behind it.
  */
-.topbar { background: var(--chrome); border-bottom-color: var(--chrome-border); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.topbar { background: var(--chrome); border-bottom-color: var(--chrome-border); }
+.topbar::before { content: none; }
 /* On the dark card the text is light, in fields, lanes and lists too */
 .card.feature { --text: var(--feature-text); --border-strong: var(--feature-muted); --hair: color-mix(in srgb, var(--feature-text) 12%, transparent); }
 /* Rows without a sign at their start: the hairline begins where the text does */
