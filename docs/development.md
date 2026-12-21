@@ -57,7 +57,14 @@ npm run check:bundle   # size budget of the app start (after the build; also in 
 
 ## End-to-end tests
 
-Against the built image (like CI):
+`e2e/local.sh` builds the image and runs everything CI runs, in Chromium and WebKit, with Podman (`ENGINE=docker` for Docker); it starts and removes the instance and Dex itself and needs ports 8000 and 5556:
+
+```bash
+e2e/local.sh                              # both browsers
+e2e/local.sh chromium tests/dashboard.spec.ts   # one browser, one file
+```
+
+By hand, against the built image:
 
 ```bash
 docker build -t app:dev .
