@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0 – 2026-12-20
+
+- **The day for other apps names its entries:** reservations and running trips in `GET /api/v1/groups/{id}/today` carry their `id`. vorzimma, the household's overview, opens the reservation or the trip itself with it instead of the group's start page. Only added: keys and answers of 0.14 and 0.15 stay valid. See [Keys for other apps](docs/api.md).
+- No migration.
+
 ## 0.15.0 – 2026-12-18
 
 The way back to vorzimma.

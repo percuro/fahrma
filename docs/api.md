@@ -32,16 +32,17 @@ The group's number is in the address of the app (`/g/1/…`).
 {
   "date": "2026-12-01",
   "reservations": [
-    { "car": "Golf", "starts_at": "2026-12-01T14:00:00", "ends_at": "2026-12-01T18:00:00", "name": "Anna", "mine": false },
-    { "car": "Golf", "starts_at": "2026-12-02T07:30:00", "ends_at": "2026-12-02T09:00:00", "name": "Ben", "mine": true }
+    { "id": 31, "car": "Golf", "starts_at": "2026-12-01T14:00:00", "ends_at": "2026-12-01T18:00:00", "name": "Anna", "mine": false },
+    { "id": 32, "car": "Golf", "starts_at": "2026-12-02T07:30:00", "ends_at": "2026-12-02T09:00:00", "name": "Ben", "mine": true }
   ],
-  "open_trips": [{ "car": "Golf", "date": "2026-12-01", "start_km": 48210, "name": "Anna", "mine": false }],
+  "open_trips": [{ "id": 512, "car": "Golf", "date": "2026-12-01", "start_km": 48210, "name": "Anna", "mine": false }],
   "balance": { "cents": -2350, "currency": "EUR" }
 }
 ```
 
 - `reservations`: from the asked day to the end of tomorrow, the earliest first, at most 10. Times are the wall-clock times of the group's time zone.
 - `open_trips`: trips with a start but no end km yet, at most 10; `name` is who recorded it.
+- `id` (from 0.16.0): the number of the entry, for a link to its page in the app: `/g/<group>/reservation/<id>` and `/g/<group>/trip/<id>`.
 - `balance`: the person's own balance of everything not settled yet, as in the app's preview of the next settlement: above 0 they get money back, below 0 they pay. Never another member's. `null` when the calculation cannot be done right now (the app says why).
 
 ## Stability

@@ -60,6 +60,7 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
         "date": day,
         "reservations": [
             {
+                "id": r["id"],
                 "car": cars.get(r["car_id"], "?"),
                 "starts_at": r["starts_at"],
                 "ends_at": r["ends_at"],
@@ -70,6 +71,7 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
         ],
         "open_trips": [
             {
+                "id": trip.id,
                 "car": cars.get(trip.car_id, "?"),
                 "date": trip.date,
                 "start_km": trip.start_km,
