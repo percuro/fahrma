@@ -20,6 +20,7 @@ STABLE_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
         ("GET", "/health"),
         ("GET", "/v1/groups/{group_id}/today"),
+        ("GET", "/v1/groups/{group_id}/days"),
     }
 )
 # Reachable with a key, but not frozen (see above)

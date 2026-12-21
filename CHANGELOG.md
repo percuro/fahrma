@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0 – 2026-12-21
+
+- **Several days for other apps:** `GET /api/v1/groups/{id}/days?from=&to=` answers for up to 62 days: the reservations that touch them, and how many trips were recorded. vorzimma, the household's overview, shows the week and the month with it. A key that may read can read it as well, also one created before; it sees nothing that every member of the group does not see in the app. Only added: earlier answers stay as they were. There is no money in it. See [Keys for other apps](docs/api.md).
+- No migration.
+
 ## 0.16.0 – 2026-12-20
 
 - **The day for other apps names its entries:** reservations and running trips in `GET /api/v1/groups/{id}/today` carry their `id`. vorzimma, the household's overview, opens the reservation or the trip itself with it instead of the group's start page. Only added: keys and answers of 0.14 and 0.15 stay valid. See [Keys for other apps](docs/api.md).

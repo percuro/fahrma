@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.dependencies.clock import get_group_today
 from app.api.dependencies.group import require_member
-from app.schemas.today import Today
+from app.schemas.today import Days, Today
 from app.services import today_service
 from app.services.access import GroupContext
 
@@ -20,3 +20,16 @@ def read_today(
     """The group's day for other apps: reservations until the end of tomorrow, running trips and
     the person's own balance. Stable; a key with the scope "read" reaches it."""
     return today_service.day_of(ctx, today_service.check_day(day, today), today)
+
+
+@router.get("/days", response_model=Days)
+def read_days(
+    start: date | None = Query(default=None, alias="from", description="Monday of this week by default"),
+    end: date | None = Query(default=None, alias="to", description="Included; six days after `from` by default"),
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+):
+    """Several days of the group (at most 62) for other apps: who has reserved a car when, and how many
+    trips were recorded. Stable; a key with the scope "read" reaches it."""
+    start, end = today_service.check_range(start, end, today)
+    return today_service.days_of(ctx, start, end, today)
