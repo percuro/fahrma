@@ -69,6 +69,7 @@ ROUTES = {
     ("DELETE", "/v1/account/sessions/{session_id}"): (404, None),
     ("DELETE", "/v1/account/tokens/{token_id}"): (404, None),
     ("GET", "/v1/groups/{group_id}/today"): (404, None),
+    ("GET", "/v1/groups/{group_id}/days"): (404, None),
     # Admin routes act on other accounts by design: a normal account gets 403
     ("PATCH", "/v1/admin/users/{user_id}"): (403, {"is_active": False}),
     ("DELETE", "/v1/admin/users/{user_id}"): (403, None),

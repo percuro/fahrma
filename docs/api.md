@@ -10,7 +10,7 @@ In the profile, under **Keys for other apps**: give it a name ("Start page"), ch
 
 | May | Allows |
 |---|---|
-| read | `GET /api/v1/groups/{id}/today` |
+| read | `GET /api/v1/groups/{id}/today`, `GET /api/v1/groups/{id}/days` |
 
 A key belongs to its person and one group, and it answers for that person: `mine` and `balance` are theirs. When the person leaves the group, is deactivated or deletes the account, the key stops working. Revoking it in the profile takes effect at once. The profile lists when each key was used last; creating and revoking appear in the person's security log, and a wrong key appears among the failed attempts of the instance.
 
@@ -45,9 +45,28 @@ The group's number is in the address of the app (`/g/1/…`).
 - `id` (from 0.16.0): the number of the entry, for a link to its page in the app: `/g/<group>/reservation/<id>` and `/g/<group>/trip/<id>`.
 - `balance`: the person's own balance of everything not settled yet, as in the app's preview of the next settlement: above 0 they get money back, below 0 they pay. Never another member's. `null` when the calculation cannot be done right now (the app says why).
 
+### Several days at once
+
+From 0.17.0, `GET …/days?from=2026-12-07&to=2026-12-13` answers for a week or a month. `from` and `to` are both included, at most 62 days at once, past days too; without them it is this week, Monday to Sunday, and with `from` alone the seven days from it. `today` is the group's today.
+
+```json
+{
+  "today": "2026-12-09", "start": "2026-12-07", "end": "2026-12-13",
+  "reservations": [
+    { "id": 31, "car": "Golf", "starts_at": "2026-12-09T14:00:00", "ends_at": "2026-12-09T18:00:00", "name": "Anna", "mine": false }
+  ],
+  "trips": 3
+}
+```
+
+- `reservations`: every reservation that touches one of the days, the earliest first; the fields are those of `…/today`.
+- `trips`: how many trips were recorded in these days, running ones included. There is no money in this answer, not even the person's own.
+
+A key created before this release can read it as well.
+
 ## Stability
 
-`GET /health` and `GET …/today` are stable: fields are only added, never removed or changed, and a test compares them with the release that introduced them on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
+`GET /health`, `GET …/today` and `GET …/days` are stable: fields are only added, never removed or changed, and a test compares them with the release that introduced them on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
 
 ## Errors
 
@@ -61,4 +80,6 @@ Errors come as `{"detail": {"code": "…", "params": {…}, "message": "…"}}`.
 | 403 | `token_other_group` | The key is for another group |
 | 404 | `group_not_found` | The person is not (any more) in this group |
 | 422 | `date_out_of_range` | `date` is neither today nor tomorrow (`params.today`) |
+| 422 | `invalid_range` | `to` is before `from` |
+| 422 | `range_too_long` | More than 62 days at once |
 | 429 | `too_many_attempts` | Too many wrong keys from this address; wait a quarter of an hour |

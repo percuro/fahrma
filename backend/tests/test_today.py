@@ -14,6 +14,11 @@ class TodayTest(GroupSetupMixin, unittest.TestCase):
         self.assertEqual(response.status_code, expect, response.text)
         return response.json()
 
+    def days(self, query: str = "", expect: int = 200, client=None) -> dict:
+        response = (client or self.alex).get(f"{self.base}/days{query}")
+        self.assertEqual(response.status_code, expect, response.text)
+        return response.json()
+
     def reserve(self, start: str, end: str, user_id: int) -> int:
         response = self.alex.post(
             f"{self.base}/reservations",
@@ -82,6 +87,35 @@ class TodayTest(GroupSetupMixin, unittest.TestCase):
         for value in ("2026-11-23", "2026-11-26"):
             response = self.alex.get(f"{self.base}/today?date={value}")
             self.assertEqual((response.status_code, response.json()["detail"]["code"]), (422, "date_out_of_range"))
+
+    def test_days_have_a_start_an_end_and_a_limit(self):
+        # The week of the test day, Monday to Sunday
+        week = self.days()
+        self.assertEqual((week["today"], week["start"], week["end"]), ("2026-11-24", "2026-11-23", "2026-11-29"))
+        self.assertEqual(self.days("?from=2026-12-01")["end"], "2026-12-07")
+        self.days("?from=2026-10-01&to=2026-12-01")
+        for query, expected in (
+            ("?from=2026-10-01&to=2026-12-02", "range_too_long"),
+            ("?from=2026-11-24&to=2026-11-23", "invalid_range"),
+        ):
+            self.assertEqual(self.days(query, expect=422)["detail"]["code"], expected)
+
+    def test_days_show_reservations_and_count_trips_but_no_money(self):
+        first = self.reserve("2026-11-24T13:00", "2026-11-24T15:00", self.sam_id)
+        # Over the end of the week: it touches both weeks
+        second = self.reserve("2026-11-29T20:00", "2026-11-30T09:00", self.alex_id)
+        self.trip(self.sam, 10000, 10050, [(self.sam_id, 1)], day="2026-11-23")
+        self.trip(self.sam, 10050, None, [(self.sam_id, 1)], day="2026-11-24")
+        week = self.days()
+        self.assertEqual(
+            [(r["id"], r["name"], r["mine"]) for r in week["reservations"]],
+            [(first, "Sam", False), (second, "Alex", True)],
+        )
+        self.assertEqual(week["trips"], 2)
+        self.assertEqual(set(week), {"today", "start", "end", "reservations", "trips"})
+        following = self.days("?from=2026-11-30")
+        self.assertEqual(([r["id"] for r in following["reservations"]], following["trips"]), ([second], 0))
+        self.assertEqual([r["mine"] for r in self.days(client=self.sam)["reservations"]], [True, False])
 
 
 if __name__ == "__main__":

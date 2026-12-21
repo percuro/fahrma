@@ -33,6 +33,7 @@ LAST_USED_INTERVAL = timedelta(minutes=5)
 
 TOKEN_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/v1/groups/{group_id}/today"): SCOPE_READ,
+    ("GET", "/v1/groups/{group_id}/days"): SCOPE_READ,
 }
 # Matched against the request path below the /api mount: the router keeps the templates of
 # included routes without their prefix, so request.scope["route"] cannot tell them apart

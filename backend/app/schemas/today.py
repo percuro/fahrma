@@ -1,4 +1,4 @@
-"""The day of a group for other apps (GET /groups/{id}/today): stable, see app/api/contract.py."""
+"""The day of a group for other apps (GET /groups/{id}/today, /days): stable, see app/api/contract.py."""
 
 from datetime import date, datetime
 
@@ -43,3 +43,17 @@ class Today(BaseModel):
     open_trips: list[TodayTrip]
     # Only the person's own balance, never anyone else's; None when it cannot be worked out now
     balance: TodayBalance | None
+
+
+class Days(BaseModel):
+    """Several days of the group (GET /groups/{id}/days). No money, not even the person's own."""
+
+    # The group's today
+    today: date
+    # The asked days, both included
+    start: date
+    end: date
+    # Every reservation that touches one of the days, the earliest first
+    reservations: list[TodayReservation]
+    # How many trips were recorded in these days, running ones included
+    trips: int
