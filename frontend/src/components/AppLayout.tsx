@@ -179,7 +179,7 @@ function HomeLink() {
 /** One place of the navigation: icon and a short word; the active one gets the highlight. */
 function NavItem({ to, end, icon, children }: { to: string; end?: boolean; icon: ReactNode; children: ReactNode }) {
   return (
-    <NavLink to={to} end={end}>
+    <NavLink to={to} end={end} viewTransition>
       <span className="nav-icon">{icon}</span>
       <span className="nav-label">{children}</span>
     </NavLink>
@@ -214,6 +214,8 @@ function usePageChange() {
     if (navigationType === 'REPLACE') return;
     const main = document.getElementById('content');
     main?.focus({ preventScroll: true });
+    // A new page starts at its top, like a loaded one; going back keeps the place
+    if (navigationType === 'PUSH') window.scrollTo(0, 0);
     // A page that still loads its data gets its heading later; the observer below announces it then
     const heading = main?.querySelector('h1')?.textContent?.trim();
     announcePending.current = !heading;

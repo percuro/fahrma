@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.18.0 – 2026-12-21
+
+A new look, in light and in dark, and a start page that begins with the car.
+
+- **The start page begins with the car now.** A running trip is the dark card with the odometer at departure and the field that ends it, as quick as before. Otherwise a tile says *Free until 14:00* or for whom the car is reserved. Below it lies the day in quarters of an hour, one lane per car, with who has it when. A trip that is open always counts more than an empty calendar, also one started on this device without a connection; when the reservations cannot be loaded, the page says so instead of *free*.
+- Someone else's running trip shows the field for the odometer after a tap on *Finish trip*, so nobody ends it by accident.
+- **Tiles:** the kilometres of all cars this month by week, compared with the same days of the month before; your own balance with what you paid and your share; the next reservations with the two weeks ahead. The balances of everyone, their kilometres and who would pay whom are on *Settle up*, one tap away.
+- **New look:** design language v8, panes of glass with an edge of light, a floating navigation, the primary button in headlight amber. The top bar stays dark in both schemes. The calendar shows a week on one phone screen.
+- **Light or dark per device:** the profile has *Appearance*: same as the device, light or dark.
+- The typeface is now Instrument Sans, delivered with the app (no request to anyone else).
+- For developers: `e2e/local.sh` runs all end-to-end tests like CI does, on the own machine.
+- No migration.
+
 ## 0.17.1 – 2026-12-21
 
 - **Fixed: the calendar no longer calls the car free while a trip is open.** Today's entry shows the trip without end km instead (who, since when, from which km) and opens it.

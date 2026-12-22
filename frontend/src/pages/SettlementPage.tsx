@@ -9,6 +9,7 @@ import { useT } from '../i18n';
 import { BalanceTables } from '../components/BalanceTables';
 import { useFeedback } from '../components/feedback-context';
 import { queryState } from '../components/queryState';
+import { ChevronRightIcon } from '../components/Icons';
 
 export function SettlementPage() {
   const group = useGroup();
@@ -106,8 +107,8 @@ function SettlementPreview({ today }: { today: string }) {
       <h2>{s.previous}</h2>
       {settlements.data?.length === 0 && <p className="subtle">{s.none}</p>}
       {settlements.isError && queryState([settlements], false)}
-      <ul className="list card">
-        {settlements.data?.map((item) => (
+      {(settlements.data?.length ?? 0) > 0 && <ul className="group">
+        {settlements.data!.map((item) => (
           <li key={item.id}>
             <Link className="row" to={`/g/${gid}/settlement/${item.id}`}>
               <span className="main">
@@ -115,10 +116,11 @@ function SettlementPreview({ today }: { today: string }) {
                 <div className="meta">{s.totalAmount(f.money(item.total_cost_cents))}</div>
               </span>
               {item.open_transfers > 0 ? <span className="badge accent">{s.open(item.open_transfers)}</span> : <span className="badge">{s.done}</span>}
+              <ChevronRightIcon />
             </Link>
           </li>
         ))}
-      </ul>
+      </ul>}
     </>
   );
 }

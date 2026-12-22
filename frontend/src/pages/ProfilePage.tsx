@@ -14,6 +14,8 @@ import { ApiKeys, ChangePassword, DeleteAccount, Devices, EmailAddress, MyData, 
 import { useCallbackParams } from '../hooks/useCallbackParams';
 import { useOidcLabel } from '../hooks/useOidcLabel';
 import { callbackErrorText } from '../lib/oidc';
+import { AppearanceChoice } from '../components/AppearanceChoice';
+import { ChevronRightIcon } from '../components/Icons';
 import { LegalLinks } from '../components/LegalLinks';
 import { OwnSecurityLog } from './SecurityLog';
 
@@ -38,12 +40,13 @@ export function ProfilePage() {
         <p className="error" role="alert">{callbackErrorText(callback.error)}</p>
       )}
       <ProfileForm me={me} />
+      <AppearanceChoice title={t.profile.appearance} hint={t.profile.appearanceHint} options={t.profile.appearances} />
       {me.groups.length > 0 && (
         <section>
           <h2>{t.nav.switchGroup}</h2>
-          <ul className="list card">
+          <ul className="group">
             {me.groups.map((g) => (
-              <li key={g.id}><Link className="row" to={`/g/${g.id}`}><span className="main title">{g.name}</span></Link></li>
+              <li key={g.id}><Link className="row" to={`/g/${g.id}`}><span className="main"><span className="title">{g.name}</span></span><ChevronRightIcon /></Link></li>
             ))}
           </ul>
         </section>

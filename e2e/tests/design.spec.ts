@@ -2,7 +2,19 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { anonymousPage, createGroupWithCar, today } from './helpers';
 
-/** The pages of a group with a running trip, a finished trip and a fuel entry. */
+/** A group whose car is not out: free now, reserved tomorrow, kilometres in this month. */
+async function quietGroup(page: Page) {
+  const request = page.request;
+  const { group, car, me } = await createGroupWithCar(request);
+  const day = await today(request);
+  const base = `/api/v1/groups/${group.id}`;
+  expect((await request.post(`${base}/trips`, { data: { car_id: car.id, date: day, start_km: 10000, end_km: 10100, shares: [{ user_id: me, weight: 1 }] } })).status()).toBe(201);
+  const next = new Date(Date.now() + 26 * 3_600_000).toISOString().slice(0, 10);
+  expect((await request.post(`${base}/reservations`, { data: { car_id: car.id, user_id: me, starts_at: `${next}T20:00`, ends_at: `${next}T22:00` } })).status()).toBe(201);
+  return `/g/${group.id}`;
+}
+
+/** The pages of a group with a running trip, a finished trip and a fuel entry, and the start page of one without. */
 async function pagesOf(page: Page) {
   const request = page.request;
   const { group, car, me } = await createGroupWithCar(request);
@@ -19,7 +31,7 @@ async function pagesOf(page: Page) {
   ).toBe(201);
   expect((await request.post(`${base}/trips`, { data: { car_id: car.id, date: day, start_km: 10100, end_km: null, shares } })).status()).toBe(201);
   const g = `/g/${group.id}`;
-  return [g, `${g}/trip/new`, `${g}/fuel/new`, `${g}/calendar`, `${g}/history`, `${g}/settlement`, `${g}/group`, `${g}/stats`, '/profile'];
+  return [g, `${g}/trip/new`, await quietGroup(page), `${g}/fuel/new`, `${g}/calendar`, `${g}/history`, `${g}/settlement`, `${g}/group`, `${g}/stats`, '/profile'];
 }
 
 async function open(page: Page, path: string) {
@@ -30,7 +42,7 @@ async function open(page: Page, path: string) {
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`no accessibility violations in the ${scheme} scheme (WCAG 2.2 AA)`, async ({ page, browser }) => {
-    await page.emulateMedia({ colorScheme: scheme });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const found: string[] = [];
     const scan = async (target: Page, path: string) => {
       await open(target, path);
@@ -40,7 +52,7 @@ for (const scheme of ['light', 'dark'] as const) {
     for (const path of await pagesOf(page)) await scan(page, path);
 
     const anonymous = await anonymousPage(browser);
-    await anonymous.page.emulateMedia({ colorScheme: scheme });
+    await anonymous.page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await scan(anonymous.page, '/');
     await anonymous.context.close();
     expect(found).toEqual([]);
@@ -64,10 +76,30 @@ test('the window title follows the page, the navigation follows the width', asyn
   const navigation = page.getByRole('navigation', { name: 'Bereiche' });
   const position = () => navigation.evaluate((element) => getComputedStyle(element).position);
   // Phone and tablet: at the bottom, within reach of the thumb; wide window: in the top bar
-  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await open(page, overview);
   expect(await position()).toBe('fixed');
+  // Fixed to the window, not to the top bar around it
+  const box = (await navigation.boundingBox())!;
+  expect(box.y).toBeGreaterThan(844 / 2);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
   await expect(navigation.getByRole('link', { name: 'Übersicht' })).toHaveAttribute('aria-current', 'page');
   await page.setViewportSize({ width: 1000, height: 800 });
   expect(await position()).toBe('static');
+});
+
+test('light or dark is chosen in the profile and stays on this device', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await open(page, '/profile');
+  const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  const light = await background();
+  await page.getByRole('button', { name: 'Dunkel' }).click();
+  await expect(page.getByRole('button', { name: 'Dunkel' })).toHaveAttribute('aria-pressed', 'true');
+  const dark = await background();
+  expect(dark).not.toBe(light);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(await background()).toBe(dark);
+  await page.getByRole('button', { name: 'Wie das Gerät' }).click();
+  expect(await background()).toBe(light);
 });

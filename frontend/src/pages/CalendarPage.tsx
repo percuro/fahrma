@@ -95,17 +95,17 @@ function Week({ week, today, group, cars, carId, showCar, reservations, out }: {
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
 
   return (
-    <>
+    <div className="days">
       {days.map((day) => {
         const outNow = day === today ? out : [];
         const onDay = reservations.filter((x) => coversDay(x.starts_at, x.ends_at, day));
         return (
-          <section key={day} className="day" aria-label={f.weekday(day)}>
-            <h2 className="day-title">
-              {f.weekday(day)}
+          <section key={day} className={day === today ? 'card day today' : 'card day'} aria-label={f.weekday(day)}>
+            <div className="day-title">
+              <h2>{f.weekday(day)}</h2>
               {day === today && <span className="badge accent">{r.today}</span>}
-            </h2>
-            <ul className="list card">
+            </div>
+            <ul className="list">
               {outNow.map((x) => (
                 <li key={`trip-${x.id}`}>
                   <Link className="row" to={`/g/${gid}/trip/${x.id}`}>
@@ -134,14 +134,14 @@ function Week({ week, today, group, cars, carId, showCar, reservations, out }: {
                 );
               })}
               {onDay.length === 0 && outNow.length === 0 && (
-                <li className="row subtle">
-                  <Link className="main" to={`/g/${gid}/reservation/new?date=${day}${carId ? `&car=${carId}` : ''}`}>{r.free}</Link>
+                <li>
+                  <Link className="row free" to={`/g/${gid}/reservation/new?date=${day}${carId ? `&car=${carId}` : ''}`}>{r.free}</Link>
                 </li>
               )}
             </ul>
           </section>
         );
       })}
-    </>
+    </div>
   );
 }

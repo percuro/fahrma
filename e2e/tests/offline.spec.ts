@@ -123,5 +123,5 @@ test('the app starts without a connection with the last known group', async ({ p
 
   await context.setOffline(false);
   await expect(page.getByText('Ein Entwurf wurde gesendet')).toBeVisible();
-  await expect(page.locator('.stats')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Dein Stand' })).toContainText('ausgeglichen');
 });

@@ -11,7 +11,9 @@ fahrma aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA: usable with a
 - **Text size:** on iPhone and iPad the text follows the system text size, because an installed web app has no browser zoom; elsewhere the browser's zoom and font size work without sideways scrolling down to 320 px.
 - **Touch targets** are at least 44 px high.
 - **Motion:** animations and transitions only run when the system does not ask for reduced motion.
-- **Colour:** the colour pairs of the theme meet the WCAG contrast minimum in both schemes.
+- **Colour:** the colour pairs of the theme meet the WCAG contrast minimum in both schemes, also on the lit corners of the tiles.
+- **Light or dark** follows the system or is chosen per device in the profile.
+- **Charts and lanes** are drawings beside their numbers: what the day of the car, the weeks of the month and the two weeks of reservations show also stands there as text, visible or for screen readers. A tile that leads somewhere is a link with a name of its own.
 
 The rules behind this are part of the [design language](design-language.md).
 
@@ -19,9 +21,9 @@ The rules behind this are part of the [design language](design-language.md).
 
 Automatically, for every change (see [Development](development.md)):
 
-- `npm test` checks the colour pairs of the theme against the contrast minimum in both schemes.
+- `npm test` checks the colour pairs of the theme and of the glass surfaces against the contrast minimum in both schemes.
 - The end-to-end tests run [axe](https://github.com/dequelabs/axe-core) with the WCAG 2.2 AA rules in Chromium and in WebKit on an iPhone screen, in both schemes, on:
-  - every page of a group as it loads, the profile and the login page (`e2e/tests/design.spec.ts`);
+  - every page of a group as it loads, the start page with and without a running trip, the profile and the login page (`e2e/tests/design.spec.ts`);
   - every tab of the instance administration, the expense, reservation and import forms, a form showing an error, the confirmation dialog, the receipt photos, the pages without an account (registration, forgotten password, an invalid invitation link) and the English interface (`e2e/tests/accessibility.spec.ts`).
 - The same tests check that no page scrolls sideways at 320 px and that after a change of page the focus is at the content and the page is announced.
 

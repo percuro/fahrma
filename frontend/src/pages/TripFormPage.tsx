@@ -144,7 +144,7 @@ function TripForm({ group, cars, trip, recentTrips, draft }: {
       {!editing && carId !== null && <ReservedNow group={group} carId={carId} shares={shares} />}
       {draft && <DraftNotice draft={draft} />}
       {readOnly && <div className="notice">{t.trip.settledNotice}</div>}
-      <form className="form" onSubmit={submit} aria-describedby={error ? 'trip-error' : undefined}>
+      <form className="card form" onSubmit={submit} aria-describedby={error ? 'trip-error' : undefined}>
         <fieldset disabled={readOnly} className="form plain">
           <CarSelect cars={cars} value={carId} onChange={chooseCar} />
           <label className="field">

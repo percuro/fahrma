@@ -37,6 +37,15 @@
   --feature-danger: #ffb4a6;
   --feature-focus: #ffe1a0;
 
+  --lit-1: #f8cf72;
+  --lit-2: #f0a93a;
+  --on-lit: #1c1606;
+  --mark-1: #1b5a8f;
+  --mark-2: #a35f00;
+  --glass-1: #ffffff;
+  --glass-2: #f7f9fb;
+  --sun: #ffc65c;
+
   --plus: #1a7446;
   --minus: #b3361f;
   --danger: #b3261b;
@@ -96,6 +105,15 @@
     --on-feature-fill: #1c1606;
     --feature-danger: #ffb4a6;
     --feature-focus: #ffe1a0;
+
+    --lit-1: #ffd98a;
+    --lit-2: #f3a93c;
+    --on-lit: #1c1606;
+    --mark-1: #f7c765;
+    --mark-2: #8fc0ee;
+    --glass-1: #1a2430;
+    --glass-2: #111922;
+    --sun: #ffc65c;
 
     --plus: #6fd39e;
     --minus: #ff8f7a;

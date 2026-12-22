@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
+import { reachesBack } from '../lib/month-km';
 import type {
   AuditEntry,
   Balance,
@@ -38,6 +39,17 @@ function useGroupQuery<T>(path: string, enabled = true) {
 export const useGroup = () => useGroupQuery<Group>('');
 export const useCars = () => useGroupQuery<Car[]>('/cars');
 export const useTrips = () => useGroupQuery<Trip[]>('/trips');
+/** What the list of trips holds unless asked for more (the server's default) */
+const TRIPS_LISTED = 200;
+const MORE_TRIPS = 1000;
+/** The trips of this month and the one before; loads more only where so many are driven that the list is cut. */
+export function useMonthTrips(today: string): { trips: Trip[] | undefined; complete: boolean } {
+  const listed = useTrips().data;
+  const cut = !!listed && !reachesBack(listed, TRIPS_LISTED, today);
+  const more = useGroupQuery<Trip[]>(`/trips?limit=${MORE_TRIPS}`, cut).data;
+  if (!cut) return { trips: listed, complete: true };
+  return { trips: more ?? listed, complete: !!more && reachesBack(more, MORE_TRIPS, today) };
+}
 export const useFuel = () => useGroupQuery<Fuel[]>('/fuel');
 export const useExpenses = () => useGroupQuery<Expense[]>('/expenses');
 export const useOpenTransfers = () => useGroupQuery<Transfer[]>('/transfers/open');

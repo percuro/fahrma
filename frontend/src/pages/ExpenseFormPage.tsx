@@ -129,7 +129,7 @@ function ExpenseForm({ group, cars, trips, entry, draft }: {
       <h1>{editing ? x.title : x.newTitle}</h1>
       {draft && <DraftNotice draft={draft} />}
       {readOnly && <div className="notice">{x.settledNotice}</div>}
-      <form className="form" onSubmit={submit}>
+      <form className="card form" onSubmit={submit}>
         <fieldset disabled={readOnly} className="form plain">
           <div className="grid-2">
             <label className="field">

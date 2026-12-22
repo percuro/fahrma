@@ -7,6 +7,7 @@ import { ME_KEY } from '../hooks/useMe';
 import { APP_NAME } from '../app/brand';
 import { useT } from '../i18n';
 import { useMeta } from '../hooks/useMeta';
+import { BrandMark } from '../components/BrandMark';
 import { LegalLinks } from '../components/LegalLinks';
 import { OidcButton } from '../components/OidcButton';
 import { useCallbackParams } from '../hooks/useCallbackParams';
@@ -38,7 +39,7 @@ export function LoginPage({ title = APP_NAME, notice, error }: { title?: string;
   return (
     <main className="center">
       <form className="card login" onSubmit={submit}>
-        <h1>{title}</h1>
+        <h1><BrandMark />{title}</h1>
         {notice && <p className="notice m-0">{notice}</p>}
         {callbackError && <p className="error" role="alert">{callbackError}</p>}
         {passwords && <>
