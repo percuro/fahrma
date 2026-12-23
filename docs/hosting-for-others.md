@@ -28,7 +28,7 @@ One instance carries many groups; you do not need an instance per customer. The 
 
 ## Moving groups
 
-- [ ] People can bring a group from another instance (Group → Data → *Complete as JSON* there, *Move a group here from another instance* here). The importing person becomes admin; everyone else becomes a person without an account until they use a personal link. Imports count against your limits and are capped at 20 MB. Receipt photos do not move along; people download them as a ZIP first.
+- [ ] People can bring a group from another instance (*Group* → *Download the data* → *Complete as JSON* there, *Move a group here from another instance* here). The importing person becomes admin; everyone else becomes a person without an account until they use a personal link. Imports count against your limits and are capped at 20 MB. Receipt photos do not move along; people download them as a ZIP first.
 
 ## Operations
 

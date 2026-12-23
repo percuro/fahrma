@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '../lib/types';
@@ -12,7 +12,7 @@ import { errorText } from '../lib/api';
 import { loginReturnPath, startOidc } from '../lib/oidc';
 import { isValidGroupId } from '../hooks/useGroupData';
 import { LoginPage } from '../pages/LoginPage';
-import { SetupPage } from '../pages/SetupPage';
+import { loadChunk } from '../app/lazy';
 import { APP_NAME } from '../app/brand';
 import { useT } from '../i18n';
 import { Loading } from './Status';
@@ -24,6 +24,9 @@ import { unsubscribeLocally } from '../lib/push';
 import { CalendarIcon, ChevronLeftIcon, HomeIcon, ListIcon, ScaleIcon, UserIcon, UsersIcon } from './Icons';
 import { openedFromHome } from '../lib/entry';
 import { BrandMark } from './BrandMark';
+
+// Shown once in the life of an instance, before its first account: its own chunk
+const SetupPage = lazy(() => loadChunk(() => import('../pages/SetupPage')).then((m) => ({ default: m.SetupPage })));
 
 export function AppLayout() {
   const me = useMe();
@@ -78,20 +81,50 @@ export function AppLayout() {
     return (
       <>
         <SignedIn me={lastMe} />
-        <div className="overlay">
+        <LoginOverlay>
           {via ? <PassThrough notice={t.app.sessionExpired} /> : <LoginPage notice={t.app.sessionExpired} />}
-        </div>
+        </LoginOverlay>
       </>
     );
   }
   return <SignedOut via={via} />;
 }
 
+/**
+ * On top of everything, an open sheet included (hence a modal dialog, and none that Escape closes):
+ * what was typed there is still there after the login.
+ */
+function LoginOverlay({ children }: { children: ReactNode }) {
+  const t = useT();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!ref.current?.open) ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="overlay"
+      aria-label={t.app.sessionExpired}
+      onCancel={(event) => event.preventDefault()}
+      // Chrome closes it on the second Escape no matter what
+      onClose={(event) => event.currentTarget.showModal()}
+    >
+      {children}
+    </dialog>
+  );
+}
+
 /** Login, or the first-run setup while the instance has no account yet. */
 function SignedOut({ via }: { via: boolean }) {
   const setup = useSetupStatus();
   if (setup.isPending) return <main className="center"><Loading /></main>;
-  if (setup.data?.needed) return <SetupPage />;
+  if (setup.data?.needed) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <SetupPage />
+      </Suspense>
+    );
+  }
   return via ? <PassThrough /> : <LoginPage />;
 }
 
@@ -121,9 +154,13 @@ function PassThrough({ notice }: { notice?: string }) {
   return <main className="center"><p role="status">{t.oidc.redirecting(provider)}</p></main>;
 }
 
+/** Pages of settings: two columns on a wide window. */
+const WIDE = /^\/(profile|admin|g\/\d+\/group)\/?$/;
+
 function SignedIn({ me }: { me: Me }) {
   const t = useT();
   const { groupId } = useParams();
+  const { pathname } = useLocation();
   const gid = groupId ? Number(groupId) : null;
   const inGroup = gid !== null && isValidGroupId(gid);
   usePageChange();
@@ -153,7 +190,7 @@ function SignedIn({ me }: { me: Me }) {
       <OfflineSync />
       {/* Screen readers hear the name of the page after a change of page */}
       <p id={ANNOUNCER_ID} className="sr-only" role="status" />
-      <main id="content" className="content" tabIndex={-1}>
+      <main id="content" className={WIDE.test(pathname) ? 'content wide' : 'content'} tabIndex={-1}>
         <Outlet />
       </main>
     </SessionContext.Provider>

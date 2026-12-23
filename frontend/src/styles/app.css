@@ -5,8 +5,10 @@
 
 /* ---------- The character on glass (glass.css) ---------- */
 /* Firm corners: tiles, cards and groups share one radius, a little larger than before v8 */
-:root { --radius-l: 1.125rem; --radius-button: 0.75rem; --radius-field: 0.625rem; }
-.tile, .group { border-radius: var(--radius-l); }
+:root {
+  --radius-l: 1.125rem; --radius-button: 0.75rem; --radius-field: 0.625rem;
+  --round-tile: 1.125rem; --round-group: 1.125rem; --round-bar: 1.125rem; --round-sheet: 1.375rem; --round-option: 0.75rem;
+}
 /* Kilometres, euros and times stand under each other everywhere: digits of equal width */
 body { font-variant-numeric: tabular-nums; }
 .txt { letter-spacing: -0.02em; }
@@ -20,10 +22,12 @@ html { background: radial-gradient(90rem 26rem at 50% -8rem, color-mix(in srgb, 
 .topbar::before { content: none; }
 /* On the dark card the text is light, in fields, lanes and lists too */
 .card.feature { --text: var(--feature-text); --border-strong: var(--feature-muted); --hair: color-mix(in srgb, var(--feature-text) 12%, transparent); }
-/* Rows without a sign at their start: the hairline begins where the text does */
-.group > li + li { background: linear-gradient(var(--hair), var(--hair)) 1rem 0 / calc(100% - 1rem) 1px no-repeat; }
-.group .row { padding-left: 1rem; }
+/* Rows without a sign at their start (entries): the hairline begins where the text does */
+.group > li + li:not(:has(.row-icon)) { background-position: 1rem 0; background-size: calc(100% - 1rem) 1px; }
+.group .row:not(:has(.row-icon)) { padding-left: 1rem; }
 .group .title { font-weight: 500; }
+/* A setting says its question large; its name above it is small then */
+.sheet-head:has(+ .big) h2 { font-size: var(--text-md); font-weight: 600; letter-spacing: normal; color: var(--muted); }
 
 /* Not lit yet: a button that waits for the odometer */
 .card.feature .button.primary:disabled { opacity: 1; background: color-mix(in srgb, var(--feature-text) 12%, transparent); color: var(--feature-muted); box-shadow: none; }
@@ -147,16 +151,10 @@ th, td { border-bottom-color: var(--hair); }
 /* Wraps instead of scrolling sideways, so no tab is hidden behind the edge on a phone */
 .tabs-inline { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); padding: 3px; margin-inline: -3px; }
 
-/* ---------- Account and group ---------- */
-/* Collapsible card (password, deleting): the heading is the toggle */
-details.card > summary { list-style: none; }
-details.card > summary::-webkit-details-marker { display: none; }
-details.card > summary::before { content: "▸"; color: var(--muted); }
-details.card[open] > summary::before { transform: rotate(90deg); }
-h2.inline { display: inline; margin: 0; font-size: var(--text-lg); }
-.danger-zone { margin-top: var(--space-4); }
-.danger-zone { border-color: color-mix(in srgb, var(--danger-text) 55%, transparent); }
-.danger-zone > summary h2 { color: var(--danger-text); }
+/* ---------- Settings ---------- */
+.check .hint { display: block; margin: 0; }
+/* Two of the same weight: the gap of the form is enough */
+.form > .button.wide { margin-top: 0; }
 
 /* ---------- Statistics ---------- */
 .filters { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-3); }
@@ -186,10 +184,6 @@ h2.inline { display: inline; margin: 0; font-size: var(--text-lg); }
 .day-title h2 { margin: 0; font-size: var(--text-sm); font-weight: 500; font-variant-numeric: tabular-nums; }
 .day.today { box-shadow: inset 0 0 0 1.5px var(--mark-2), var(--lift); }
 .row.free { color: var(--muted); text-decoration: underline; text-decoration-color: var(--off); text-underline-offset: 0.2em; }
-
-@media (prefers-reduced-motion: no-preference) {
-  details.card > summary::before { transition: transform var(--dur-1) var(--ease); }
-}
 
 /* ---------- Receipt photos ---------- */
 .receipts { display: grid; gap: var(--space-2); }
@@ -226,5 +220,3 @@ main#content:focus { outline: none; }
 /* ---------- Security log ---------- */
 /* Failed attempts and blocks: a mark at the start; the text itself says what happened */
 .security-log .row.warn { box-shadow: inset 3px 0 0 var(--warn-text); padding-left: var(--space-3); }
-.key-box { background: var(--ok-bg); color: var(--ok-text); flex-direction: column; align-items: stretch; gap: var(--space-2); }
-.key-box input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-sm); }

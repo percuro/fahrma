@@ -1,19 +1,18 @@
 import { useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { apiFetch } from '../lib/api';
 import type {
-  AdminUser,
-  OwnSecurityEvent,
   OwnSecurityEventPage,
   SecurityDetails,
   SecurityEvent,
   SecurityEventPage,
 } from '../lib/types';
+import { useUsers } from '../hooks/useAdmin';
 import { useFormat } from '../hooks/useFormat';
+import { useMeta } from '../hooks/useMeta';
 import { useOidcLabel } from '../hooks/useOidcLabel';
 import { queryState } from '../components/queryState';
 import { useI18n, useT } from '../i18n';
-import { useMeta } from '../hooks/useMeta';
 import { planName } from '../lib/plans';
 
 const PAGE_SIZE = 50;
@@ -42,13 +41,12 @@ function extras(s: SecurityTexts, event: { ip_prefix: string | null; details: Se
 
 /** Instance administration: every entry, filterable by account and by failures. */
 export function AdminSecurityLog() {
-  const t = useT();
-  const s = t.security;
+  const s = useT().security;
   const f = useFormat();
   const provider = useOidcLabel();
   const { lang } = useI18n();
-  const plans = useMeta().data?.plans ?? null;
-  // plan.changed stores the plan's id; show its name like the group list does
+  const plans = useMeta().data?.plans;
+  // plan.changed stores the plan's id; show its name like the group does
   const withNames = (event: SecurityEvent): SecurityDetails => {
     const plan = event.details.plan;
     if (event.event !== 'plan.changed' || typeof plan !== 'string') return event.details;
@@ -56,7 +54,7 @@ export function AdminSecurityLog() {
   };
   const [userId, setUserId] = useState('');
   const [failures, setFailures] = useState(false);
-  const users = useQuery({ queryKey: ['admin', 'users'], queryFn: () => apiFetch<AdminUser[]>('/v1/admin/users') });
+  const users = useUsers();
   const log = useInfiniteQuery({
     queryKey: ['admin', 'security-log', userId, failures],
     initialPageParam: null as number | null,
@@ -83,12 +81,11 @@ export function AdminSecurityLog() {
   };
 
   return (
-    <section className="card">
-      <h2 className="mt-0">{s.title}</h2>
+    <>
       {days !== undefined && <p className="subtle">{s.intro(days)}</p>}
       <div className="form">
-        <label>
-          {s.filterAccount}
+        <label className="field">
+          <span>{s.filterAccount}</span>
           <select value={userId} onChange={(e) => setUserId(e.target.value)}>
             <option value="">{s.allAccounts}</option>
             {users.data?.map((u) => (
@@ -106,33 +103,22 @@ export function AdminSecurityLog() {
       ) : (
         <ul className="list security-log">
           {events.map((event) => (
-            <li key={event.id} className={FAILURES.has(event.event) ? 'row warn' : 'row'}>
-              <span className="main">
-                <span className="title">{title(s, event.event, withNames(event), provider)}</span>
-                <div className="meta">
-                  {[f.moment(event.created_at), who(event), ...extras(s, event)].filter(Boolean).join(' · ')}
-                </div>
-              </span>
-            </li>
+            <Entry
+              key={event.id}
+              failed={FAILURES.has(event.event)}
+              title={title(s, event.event, withNames(event), provider)}
+              meta={[f.moment(event.created_at), who(event), ...extras(s, event)]}
+            />
           ))}
         </ul>
       ))}
-      {log.hasNextPage && (
-        <button type="button" className="button small mt-1" onClick={() => log.fetchNextPage()} disabled={log.isFetchingNextPage}>
-          {s.more}
-        </button>
-      )}
-    </section>
+      <Older log={log} />
+    </>
   );
 }
 
-/** Profile: the entries about the own account. */
-export function OwnSecurityLog() {
-  const t = useT();
-  const s = t.security;
-  const f = useFormat();
-  const provider = useOidcLabel();
-  const log = useInfiniteQuery({
+function useOwnLog() {
+  return useInfiniteQuery({
     queryKey: ['security-log'],
     initialPageParam: null as number | null,
     queryFn: ({ pageParam }) => {
@@ -142,32 +128,55 @@ export function OwnSecurityLog() {
     },
     getNextPageParam: (page) => page.next_before_id,
   });
+}
+
+/** What happened last to the own account, for the row that leads to the log. */
+export function LatestEvent() {
+  const s = useT().security;
+  const f = useFormat();
+  const provider = useOidcLabel();
+  const latest = useOwnLog().data?.pages[0]?.events[0];
+  return latest ? <>{`${title(s, latest.event, latest.details, provider)} · ${f.moment(latest.created_at)}`}</> : null;
+}
+
+/** The entries about the own account. */
+export function OwnSecurityLog() {
+  const s = useT().security;
+  const f = useFormat();
+  const provider = useOidcLabel();
+  const log = useOwnLog();
   const state = queryState([log], !!log.data);
-  const events = log.data?.pages.flatMap((page) => page.events) ?? [];
-  const who = (event: OwnSecurityEvent) => (event.actor === 'admin' ? s.byAdmin : null);
+  if (state) return state;
   return (
-    <section className="card">
-      <h2 className="mt-0">{s.ownTitle}</h2>
-      <p className="subtle">{s.ownIntro}</p>
-      {state ?? (
-        <ul className="list security-log">
-          {events.map((event) => (
-            <li key={event.id} className={FAILURES.has(event.event) ? 'row warn' : 'row'}>
-              <span className="main">
-                <span className="title">{title(s, event.event, event.details, provider)}</span>
-                <div className="meta">
-                  {[f.moment(event.created_at), who(event), ...extras(s, event)].filter(Boolean).join(' · ')}
-                </div>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {log.hasNextPage && (
-        <button type="button" className="button small mt-1" onClick={() => log.fetchNextPage()} disabled={log.isFetchingNextPage}>
-          {s.more}
-        </button>
-      )}
-    </section>
+    <>
+      <ul className="list security-log">
+        {log.data!.pages.flatMap((page) => page.events).map((event) => (
+          <Entry
+            key={event.id}
+            failed={FAILURES.has(event.event)}
+            title={title(s, event.event, event.details, provider)}
+            meta={[f.moment(event.created_at), event.actor === 'admin' && s.byAdmin, ...extras(s, event)]}
+          />
+        ))}
+      </ul>
+      <Older log={log} />
+    </>
   );
+}
+
+function Entry({ failed, title: what, meta }: { failed: boolean; title: string; meta: (string | false | null)[] }) {
+  return (
+    <li className={failed ? 'row warn' : 'row'}>
+      <span className="main">
+        <span className="title">{what}</span>
+        <span className="meta">{meta.filter(Boolean).join(' · ')}</span>
+      </span>
+    </li>
+  );
+}
+
+function Older({ log }: { log: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown } }) {
+  const s = useT().security;
+  if (!log.hasNextPage) return null;
+  return <button type="button" className="button wide" onClick={() => void log.fetchNextPage()} disabled={log.isFetchingNextPage}>{s.more}</button>;
 }

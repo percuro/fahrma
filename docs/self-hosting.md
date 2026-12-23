@@ -183,13 +183,13 @@ docker compose exec app python -m app.cli.stats                                 
 
 ### Security log
 
-Instance admins find a security log on the administration page (tab *Security*): logins and failed logins, wrong passwords when confirming a change, blocks by the rate limits (login, setup token, invitation links, forgotten password, provider login, registration, operator API), new and deleted accounts, changed, set and removed passwords, confirmed and removed e-mail addresses, devices logged out, links with the OpenID Connect provider, roles, deactivations, instance invitations, password-reset links, changed plans and the warnings before unused accounts are deleted. Changes from the command line and from the operator API are marked as such. Filter by account or to failed attempts only.
+Instance admins find a security log on the administration page (*Security log*): logins and failed logins, wrong passwords when confirming a change, blocks by the rate limits (login, setup token, invitation links, forgotten password, provider login, registration, operator API), new and deleted accounts, changed, set and removed passwords, confirmed and removed e-mail addresses, devices logged out, links with the OpenID Connect provider, roles, deactivations, instance invitations, password-reset links, changed plans and the warnings before unused accounts are deleted. Changes from the command line and from the operator API are marked as such. Filter by account or to failed attempts only.
 
 - IP addresses are stored only shortened (IPv4 /24, IPv6 /48), and only for failed attempts and blocks. A block is logged once, not every refused request.
 - Passwords, tokens and links are never stored, nor usernames that do not exist.
 - The usernames involved are copied, so entries stay readable after an account is deleted.
 - Entries are kept for `SECURITY_LOG_DAYS` (default 180) and then removed.
-- Everyone sees the entries about their own account on the profile page (*Recent security events*), without the names of instance admins, and finds them in *My data*. Group contents and memberships are in each group's own change log instead.
+- Everyone sees the entries about their own account on the profile page (*Security events*), without the names of instance admins, and finds them in *My data*. Group contents and memberships are in each group's own change log instead.
 
 `app.cli.stats` counts logins, failed attempts and blocks of the last 24 hours.
 
