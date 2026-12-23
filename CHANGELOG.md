@@ -4,7 +4,7 @@
 
 Settings that say what is set, in the profile, the group and the administration.
 
-- **Rows instead of open forms:** profile, group and administration are groups of rows, each with its present state: the language, how many devices are logged in, the currency, the odometer of a car, the plan. A row opens a sheet with that one thing; a choice of a few is saved at once. Everything that could be set before still can.
+- **Rows instead of open forms:** profile, group and administration are groups of rows, each with its present state: the language, how many devices are logged in, the currency, the odometer of a car, the plan. A row opens a sheet with that one thing; a choice of a few is saved at once. Everything that could be set before still can; which notifications to get is offered once a device gets them.
 - **One row per person and per car:** what can be done for someone is in their sheet, no longer as a row of buttons beside every name. Removing and deleting are the last thing in it and say what follows. Members who do not manage the group see the same rows and can read what is behind them.
 - **Addresses for settings:** every sheet has its own (`/profile?open=notifications`), so a reload keeps it and another page can lead there. After confirming with a login provider the same sheet is open again.
 - **Fixed:** when the session ended while a dialog was open, the login lay behind it and could not be used. It lies in front now.

@@ -2,7 +2,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { anonymousPage, createGroupWithCar, fillAccount, today, uniqueUsername, type Group } from './helpers';
+import {
+  anonymousPage, closeSheet, createGroupWithCar, fillAccount, openSetting, sheet, today, uniqueUsername, type Group,
+} from './helpers';
 
 interface Balance {
   members: { display_name: string; balance_cents: number }[];
@@ -14,10 +16,11 @@ const balances = (balance: Balance) =>
 test('people without an account, and taking over the place with a personal link', async ({ browser, page, request }) => {
   const { group, car, me } = await createGroupWithCar(request);
   await page.goto(`/g/${group.id}/group`);
-  await page.getByText('Person ohne Zugang hinzufügen').click();
-  await page.getByLabel('Name', { exact: true }).fill('Oma');
-  await page.getByRole('button', { name: 'Hinzufügen' }).click();
-  const row = page.getByRole('listitem').filter({ hasText: 'Oma' });
+  const add = await openSetting(page, /^Person ohne Zugang/);
+  await add.getByLabel('Name', { exact: true }).fill('Oma');
+  await add.getByRole('button', { name: 'Hinzufügen' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  const row = page.getByRole('main').getByRole('listitem').filter({ hasText: /Oma/ });
   await expect(row.getByText('ohne Zugang')).toBeVisible();
 
   // Others record trips for the person
@@ -33,9 +36,11 @@ test('people without an account, and taking over the place with a personal link'
   });
   const before = balances(await (await request.get(`/api/v1/groups/${group.id}/balance`)).json());
 
-  await row.getByRole('button', { name: 'Link zum Übernehmen' }).click();
-  await row.getByRole('button', { name: 'Einladungslink erstellen' }).click();
-  const url = await row.getByLabel('Link zum Übernehmen').inputValue();
+  const member = await openSetting(page, /^Oma/);
+  await member.getByRole('button', { name: /^Link zum Übernehmen/ }).click();
+  await member.getByRole('button', { name: 'Einladungslink erstellen' }).click();
+  const url = await member.getByLabel('Link zum Übernehmen', { exact: true }).inputValue();
+  await closeSheet(page);
   await expect(row.getByText(/Link offen bis/)).toBeVisible();
 
   const other = await anonymousPage(browser);
@@ -49,7 +54,7 @@ test('people without an account, and taking over the place with a personal link'
   await other.context.close();
 
   await page.reload();
-  const taken = page.getByRole('listitem').filter({ hasText: 'Oma Erna' });
+  const taken = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Oma Erna' });
   await expect(taken.getByText(`@${username}`)).toBeVisible();
   const after = balances(await (await request.get(`/api/v1/groups/${group.id}/balance`)).json());
   expect(after['Oma Erna']).toBe(before['Oma']);
@@ -80,8 +85,7 @@ test('move a group to another instance: export, import, same numbers', async ({ 
   writeFileSync(file, exported);
 
   await page.goto('/profile');
-  await page.getByText('Weitere Fahrgemeinschaft anlegen').click();
-  await page.getByRole('link', { name: 'Fahrgemeinschaft von einer anderen Instanz übernehmen' }).click();
+  await page.getByRole('link', { name: /^Aus einem Export übernehmen/ }).click();
   await page.getByLabel('Exportdatei (JSON)').setInputFiles(file);
   await expect(page.getByRole('heading', { name: group.name })).toBeVisible();
   await expect(page.getByText(/2 Fahrten · 1 Tank-\/Ladeeinträge/)).toBeVisible();

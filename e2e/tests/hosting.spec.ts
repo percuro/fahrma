@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createGroupWithCar, today } from './helpers';
+import { closeSheet, createGroupWithCar, openSetting, sheet, today } from './helpers';
 
 /**
  * Plans per group. Needs an instance with PLANS_FILE (plans "open" as default, without limits,
@@ -20,44 +20,47 @@ test('a group on a small plan: what it shows, what it refuses, where admins chan
   expect(set.status(), await set.text()).toBe(200);
 
   await page.goto(`/g/${group.id}/group`);
-  const card = page.getByRole('region', { name: 'Tarif' });
+  const card = await openSetting(page, /^Tarif/);
   await expect(card).toContainText('Klein');
   await expect(card).toContainText(/gültig bis/);
-  await expect(card.getByRole('listitem').filter({ hasText: 'Autos' })).toContainText('1 von 1 · voll');
-  await expect(card.getByRole('listitem').filter({ hasText: 'Mitglieder' })).toContainText('1 von 3');
-  await expect(card.getByRole('listitem').filter({ hasText: 'Speicher für Belege' })).toContainText('0 MB von 1 MB');
+  const counted = (label: string) => card.locator(`dt:has-text("${label}") + dd`);
+  await expect(counted('Autos')).toContainText('1 von 1 · voll');
+  await expect(counted('Mitglieder')).toContainText('1 von 3');
+  await expect(counted('Speicher für Belege')).toContainText('0 MB von 1 MB');
   // The operator's note stays in the administration
   await expect(page.getByText('E2E invoice')).toHaveCount(0);
+  await closeSheet(page);
 
   // A second car is beyond the plan
-  await page.getByRole('button', { name: '+ Auto' }).click();
-  const carName = page.getByRole('textbox', { name: 'Name', exact: true });
-  const carForm = page.locator('form').filter({ has: carName });
-  await carName.fill('Zweitauto');
+  const carForm = await openSetting(page, /^Auto hinzufügen/);
+  await carForm.getByRole('textbox', { name: 'Name', exact: true }).fill('Zweitauto');
   await carForm.getByLabel(/km-Stand zu Beginn/).fill('0');
-  await carForm.getByRole('button', { name: 'Speichern' }).click();
+  await carForm.getByRole('button', { name: 'Hinzufügen' }).click();
   await expect(carForm.getByRole('alert')).toContainText('Der Tarif der Gruppe erlaubt höchstens 1 Autos');
+  await closeSheet(page);
 
   // Group admins go to the operator's page, with the group in the fragment
   await page.route('https://example.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Tarife</h1>' }));
-  await page.getByRole('button', { name: 'Tarif ändern' }).click();
+  await (await openSetting(page, /^Tarif/)).getByRole('button', { name: 'Tarif ändern' }).click();
   await page.waitForURL(/^https:\/\/example\.org\/plans#/);
   expect(new URL(page.url()).hash).toBe(`#group=${group.id}&plan=small`);
 });
 
 test('instance admins see groups with their plan and change it', async ({ page, request }) => {
   const { group } = await createGroupWithCar(request);
-  await page.goto('/admin?tab=groups');
+  await page.goto('/admin');
   const section = page.getByRole('region', { name: 'Gruppen' });
-  const row = section.getByRole('listitem').filter({ hasText: `#${group.id}` });
-  await expect(row).toContainText('1 Mitglied · 1 Auto');
-  await row.getByRole('button', { name: 'Tarif ändern' }).click();
-  await row.getByRole('combobox', { name: 'Tarif' }).selectOption('small');
-  await row.getByLabel(/Notiz/).fill('Rechnung 1');
-  await row.getByRole('button', { name: 'Speichern' }).click();
+  const row = section.getByRole('listitem').filter({ hasText: group.name });
+  const details = await openSetting(page, new RegExp(group.name));
+  await expect(details.getByRole('heading', { name: `Gruppe ${group.id}`, exact: true })).toBeVisible();
+  await expect(details).toContainText('1 Mitglied · 1 Auto');
+  await details.getByRole('combobox', { name: 'Tarif' }).selectOption('small');
+  await details.getByLabel(/Notiz/).fill('Rechnung 1');
+  await details.getByRole('button', { name: 'Speichern' }).click();
+  await expect(sheet(page)).toHaveCount(0);
   await expect(row).toContainText('Klein');
-  await expect(row).toContainText('Rechnung 1');
+  await expect(await openSetting(page, new RegExp(group.name))).toContainText('Rechnung 1');
 
   await page.goto(`/g/${group.id}/group`);
-  await expect(page.getByRole('region', { name: 'Tarif' })).toContainText('Klein');
+  await expect(page.getByRole('main').getByRole('button', { name: /^Tarif/ })).toContainText('Klein');
 });
