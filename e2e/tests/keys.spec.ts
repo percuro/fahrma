@@ -1,5 +1,5 @@
 import { expect, request as newRequest, test } from '@playwright/test';
-import { axeViolations, confirmDialog, createGroupWithCar, today, uniqueName } from './helpers';
+import { axeViolations, confirmDialog, createGroupWithCar, openSetting, today, uniqueName } from './helpers';
 
 function tomorrow(iso: string): string {
   const date = new Date(`${iso}T00:00:00Z`);
@@ -17,8 +17,8 @@ test('a key for another app reads the car of today and tomorrow and the own bala
   const label = uniqueName('Startseite');
 
   await page.goto('/profile');
-  const section = page.getByRole('region', { name: 'Schlüssel für andere Apps' });
-  await section.getByText('Neuen Schlüssel erstellen').click();
+  const section = await openSetting(page, /^Schlüssel für andere Apps/);
+  await section.getByRole('button', { name: 'Neuen Schlüssel erstellen' }).click();
   await section.getByLabel('Wofür?').fill(label);
   if (await section.getByLabel('Gruppe').count()) await section.getByLabel('Gruppe').selectOption({ label: group.name });
   await section.getByRole('button', { name: 'Schlüssel erstellen' }).click();
@@ -39,7 +39,8 @@ test('a key for another app reads the car of today and tomorrow and the own bala
   });
   expect((await otherApp.get(`/api/v1/groups/${group.id}/trips`, { headers: auth })).status()).toBe(403);
 
-  await section.getByRole('button', { name: 'Schließen' }).click();
+  await section.getByRole('button', { name: 'Fertig' }).click();
+  await expect(field).toHaveCount(0);
   // The list learns of the use when it is loaded again
   await page.reload();
   const row = section.getByRole('listitem').filter({ hasText: label });

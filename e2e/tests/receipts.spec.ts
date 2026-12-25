@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { confirmDialog, createGroupWithCar, today } from './helpers';
+import { confirmDialog, createGroupWithCar, openSetting, today } from './helpers';
 
 interface Receipt { id: number; width: number; height: number; content_type: string }
 
@@ -91,7 +91,7 @@ test('a photo taken without a connection goes with its draft', async ({ page, re
 test('the group page offers all photos as a ZIP', async ({ page, request }) => {
   const { group } = await createGroupWithCar(request);
   await page.goto(`/g/${group.id}/group`);
-  const link = page.getByRole('link', { name: 'Belegfotos als ZIP' });
+  const link = (await openSetting(page, /^Daten herunterladen/)).getByRole('link', { name: 'Belegfotos als ZIP' });
   await expect(link).toHaveAttribute('href', `/api/v1/groups/${group.id}/receipts.zip`);
   const response = await request.get(`/api/v1/groups/${group.id}/receipts.zip`);
   expect(response.headers()['content-type']).toBe('application/zip');

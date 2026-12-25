@@ -1,6 +1,6 @@
 # Design language
 
-fahrma shares its design language (v8) with [pomale](https://github.com/percuro/pomale), a habit tracker by the same author, and with the other apps of the household. They are web apps that have to feel right in a browser tab and as an installed app on a phone's home screen. They share spacing, type, components, the look of glass and behaviour; colours, shapes and one signature element belong to each app alone.
+fahrma shares its design language (v9) with [pomale](https://github.com/percuro/pomale), a habit tracker by the same author, and with the other apps of the household. They are web apps that have to feel right in a browser tab and as an installed app on a phone's home screen. They share spacing, type, components, the look of glass and behaviour; colours, shapes and one signature element belong to each app alone.
 
 The apps follow the ergonomic rules of iOS and Android (target sizes, navigation at the bottom, safe areas) but imitate neither system's look.
 
@@ -49,7 +49,17 @@ Every colour in the interface is a role. Every app defines the same roles in the
 
 ### Components
 
-App frame (`.topbar`, `.brand`, `.appnav`, `.content`), button (`.button` with `.primary`, `.quiet`, `.danger`, `.small`, `.icon`), `.icon-button`, `.link-button`, field (`.field`, `.hint`, `.error`), `.chips` / `.chip`, `.stepper`, `.card` (and `.card.feature`), `.list` / `.row`, `.badge`, `.stats` / `.stat`, `.notice`, `.dialog` (a sheet from the bottom on a phone), `.toast`, `.banner`, tables.
+App frame (`.topbar`, `.brand`, `.appnav`, `.content`), button (`.button` with `.primary`, `.quiet`, `.danger`, `.small`, `.icon`), `.icon-button`, `.link-button`, field (`.field`, `.hint`, `.error`), `.chips` / `.chip`, `.stepper`, `.card` (and `.card.feature`), `.list` / `.row`, `.badge`, `.stats` / `.stat`, `.notice`, `.dialog` and `.sheet` (from the bottom on a phone), `.toast`, `.banner`, tables.
+
+### Settings (since version 9)
+
+Profile, group and administration are groups of rows (`components/SettingRow.tsx`): an icon, the name, below it in words what is set, an arrow. Nothing is edited on the overview; a row opens a sheet.
+
+- The arrow means "leads on". What happens at once, such as logging out, is a row without one.
+- A choice of a few saves at once (`components/Options.tsx`); there is a *Save* button only where fields belong together.
+- One person is one row, and so is one car. Removing and deleting are never in a list: they are the last row in the sheet of the thing, and the question names the thing and what follows.
+- A link or a key that is shown once stands in a `components/CopyField.tsx`.
+- Every sheet has an address (`?open=devices`, `hooks/useOpenSheet.ts`), so that another page can lead there and a reload keeps it.
 
 ## The character of fahrma: night drive
 

@@ -1,16 +1,51 @@
-import { expect, test, type Page } from '@playwright/test';
-import { anonymousPage, axeViolations, createGroupWithCar, today } from './helpers';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import {
+  anonymousPage, axeViolations, closeSheet, createGroupWithCar, joinByInvite, MAIL_DIR, openSetting, sheet, today, type Group,
+} from './helpers';
 
 // design.spec.ts scans every page of a group as it loads; this covers what appears after a click,
-// the administration, the pages without an account, the English interface and the change of page.
+// every sheet of the settings, the administration, the pages without an account, the English interface
+// and the change of page.
 
 async function heading(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
 }
 
+/** The sheets of the profile; those for mail and the provider only where the instance has them. */
+const PROFILE_SHEETS = [
+  'name', 'language', 'appearance', 'group', 'notifications', 'keys', ...(MAIL_DIR ? ['email'] : []),
+  ...(process.env.E2E_OIDC === '1' ? ['signin'] : []), 'password', 'devices', 'log', 'data', 'delete',
+];
+
+/** A group with somebody of each kind, and the addresses of all its sheets; the plan only where the instance has plans. */
+async function groupWithSheets(browser: Browser, request: APIRequestContext) {
+  const { group, car } = await createGroupWithCar(request);
+  const other = await joinByInvite(browser, request, group.id, 'Mika');
+  await other.context.close();
+  const added = await request.post(`/api/v1/groups/${group.id}/members`, { data: { display_name: 'Emma' } });
+  expect(added.ok(), await added.text()).toBe(true);
+  const { members } = (await (await request.get(`/api/v1/groups/${group.id}`)).json()) as Group;
+  const placeholder = members.find((m) => m.display_name === 'Emma')!.user_id;
+  const { plans } = (await (await request.get('/api/v1/meta')).json()) as { plans: unknown[] | null };
+  const sheets = [
+    ...members.map((m) => `member-${m.user_id}`), `member-${placeholder}-link`, `member-${placeholder}-name`, 'invite', 'person',
+    `car-${car.id}`, 'car-new', 'name', 'currency', 'timezone', ...(plans ? ['plan'] : []), 'data', 'log', 'delete',
+  ];
+  const mika = members.find((m) => m.display_name === 'Mika')!.user_id;
+  return { group: group.id, placeholder, mika, page: `/g/${group.id}/group`, paths: sheets.map((name) => `/g/${group.id}/group?open=${name}`) };
+}
+
+async function openedSheet(page: Page, path: string) {
+  await page.goto(path);
+  await expect(sheet(page)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+}
+
 for (const scheme of ['light', 'dark'] as const) {
-  test(`administration, forms and dialogs without violations in the ${scheme} scheme`, async ({ page, request }) => {
+  test(`administration, forms and dialogs without violations in the ${scheme} scheme`, async ({ browser, page, request }) => {
+    // Some twenty scans
+    test.setTimeout(150_000);
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const found: string[] = [];
     const { group, car, me } = await createGroupWithCar(request);
@@ -22,14 +57,22 @@ for (const scheme of ['light', 'dark'] as const) {
       })).status(),
     ).toBe(201);
 
-    // Every tab of the instance administration
+    // The administration and its sheets: a person with a new link, that invitation, a group, a new one, the log
+    const other = await joinByInvite(browser, request, group.id, 'Mika');
+    await other.context.close();
     await page.goto('/admin');
     await heading(page);
-    for (const tab of ['Zugänge', 'Gruppen', 'Einladungen', 'Sicherheit']) {
-      await page.getByRole('tab', { name: tab }).click();
-      await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
-      await page.waitForLoadState('networkidle');
-      found.push(...(await axeViolations(page, `/admin ${tab}`)));
+    found.push(...(await axeViolations(page, '/admin')));
+    const person = await openSetting(page, new RegExp(`@${other.username} `));
+    await person.getByRole('button', { name: 'Link zum Zurücksetzen' }).click();
+    await expect(person.getByLabel('Link', { exact: true })).toBeVisible();
+    found.push(...(await axeViolations(page, '/admin person')));
+    await closeSheet(page);
+    await openSetting(page, `Neues Passwort für @${other.username}`);
+    found.push(...(await axeViolations(page, '/admin invitation')));
+    for (const name of [`group-${group.id}`, 'invite', 'log']) {
+      await openedSheet(page, `/admin?open=${name}`);
+      found.push(...(await axeViolations(page, `/admin ${name}`)));
     }
 
     // Forms not scanned by design.spec.ts, and a form showing an error
@@ -53,11 +96,33 @@ for (const scheme of ['light', 'dark'] as const) {
     await dialog.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(dialog).toBeHidden();
 
-    // The own security log on the profile
+    // Every setting of the profile, the own security log among them, and the profile itself
+    for (const name of PROFILE_SHEETS) {
+      await openedSheet(page, `/profile?open=${name}`);
+      if (name === 'keys') await sheet(page).getByRole('button', { name: 'Neuen Schlüssel erstellen' }).click();
+      if (name === 'log') await expect(sheet(page).getByText('Letzte Sicherheitsereignisse')).toBeVisible();
+      found.push(...(await axeViolations(page, `/profile ${name}`)));
+    }
     await page.goto('/profile');
     await heading(page);
-    await expect(page.getByRole('heading', { name: 'Letzte Sicherheitsereignisse' })).toBeVisible();
-    found.push(...(await axeViolations(page, '/profile with the security log')));
+    found.push(...(await axeViolations(page, '/profile')));
+    expect(found).toEqual([]);
+  });
+
+  test(`every sheet of the group without violations in the ${scheme} scheme`, async ({ browser, page, request }) => {
+    test.setTimeout(150_000);
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    const found: string[] = [];
+    const { placeholder, paths } = await groupWithSheets(browser, request);
+    for (const path of paths) {
+      await openedSheet(page, path);
+      // With the link made as well
+      if (path.endsWith('open=invite') || path.endsWith(`open=member-${placeholder}-link`)) {
+        await sheet(page).getByRole('button', { name: 'Einladungslink erstellen' }).click();
+        await expect(sheet(page).locator('input[readonly]')).toBeVisible();
+      }
+      found.push(...(await axeViolations(page, path)));
+    }
     expect(found).toEqual([]);
   });
 
@@ -75,17 +140,29 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('the administration and the pages without an account fit 320 px', async ({ page, browser }) => {
+test('the settings, the administration and the pages without an account fit 320 px', async ({ page, browser, request }) => {
+  // Every sheet once
+  test.setTimeout(150_000);
+  const group = await groupWithSheets(browser, request);
+  const invited = await request.post('/api/v1/admin/invitations', { data: { role: 'user', note: 'Nachbarin aus dem dritten Stock' } });
+  expect(invited.status(), await invited.text()).toBe(201);
+  const invitation = ((await invited.json()) as { id: number }).id;
   await page.setViewportSize({ width: 320, height: 640 });
   const overflow = (target: Page) =>
     target.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  await page.goto('/admin');
-  await heading(page);
-  for (const tab of ['Zugänge', 'Gruppen', 'Einladungen', 'Sicherheit']) {
-    await page.getByRole('tab', { name: tab }).click();
-    await page.waitForLoadState('networkidle');
-    expect(await overflow(page), tab).toBeLessThanOrEqual(0);
+  // The sheet scrolls by itself: its own width counts too
+  const sheetOverflow = () => sheet(page).locator('.panel').evaluate((panel) => panel.scrollWidth - panel.clientWidth);
+  for (const path of ['/admin', '/profile', group.page]) {
+    await page.goto(path);
+    await heading(page);
+    expect(await overflow(page), path).toBeLessThanOrEqual(0);
   }
+  const admin = [`person-${group.mika}`, `group-${group.group}`, `invitation-${invitation}`, 'invite', 'log'].map((name) => `/admin?open=${name}`);
+  for (const path of [...admin, ...PROFILE_SHEETS.map((name) => `/profile?open=${name}`), ...group.paths]) {
+    await openedSheet(page, path);
+    expect(await sheetOverflow(), path).toBeLessThanOrEqual(0);
+  }
+
   const { context, page: anonymous } = await anonymousPage(browser);
   await anonymous.setViewportSize({ width: 320, height: 640 });
   for (const path of ['/register', '/forgot-password', '/invite']) {
@@ -124,7 +201,8 @@ test('after a change of page the focus is at the content and the page is announc
   await expect(page.getByRole('heading', { level: 1, name: 'Verlauf' })).toBeVisible();
   await expect(page.locator('main#content')).toBeFocused();
   await expect(page.locator('#page-announcer')).toHaveText('Verlauf');
-  // The next Tab goes to the first control of the page, not back to the navigation
+  // The next Tab goes to the first control of the page (once the list is loaded), not back to the navigation
+  await expect(page.getByRole('tabpanel')).toContainText('Noch keine Fahrten.');
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => document.getElementById('content')?.contains(document.activeElement))).toBe(true);
 

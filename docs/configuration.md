@@ -110,7 +110,7 @@ Members can attach up to five photos to each fuel entry and expense – the rece
 
 - The photos are files in `RECEIPTS_DIR` (`/data/receipts` in the container, on the same volume as the database), one directory per group. **Back them up with the database**: the SQL dump does not contain them, see [backup](self-hosting.md#backup-and-restore).
 - They are only accepted as JPEG or WebP and only served to members of the group, with headers that keep a browser from running anything in them.
-- Group → Data offers all photos of a group as a ZIP. The JSON export lists them, but a group moved to another instance arrives without its photos.
+- *Group* → *Download the data* offers all photos of a group as a ZIP. The JSON export lists them, but a group moved to another instance arrives without its photos.
 - Deleting an entry, a group or an account that takes its groups along removes the photos; leftovers of an interrupted upload are removed after an hour.
 - With plans, `receipt_mb_per_group` limits the storage per group; the group page shows how much is used.
 

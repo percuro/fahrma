@@ -20,7 +20,7 @@ export function StartPage() {
     <>
       <h1>{t.start.welcome}</h1>
       <p>{t.start.intro}</p>
-      <CreateGroup />
+      <div className="card"><CreateGroup /></div>
       <p><Link to="/import">{t.start.importGroup}</Link></p>
     </>
   );
@@ -44,12 +44,12 @@ export function CreateGroup() {
     create.mutate();
   };
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="form" onSubmit={submit}>
       <label className="field">
         <span>{t.start.groupName}</span>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.start.groupNamePlaceholder} required maxLength={80} />
       </label>
-      {create.isError && <p className="error" role="alert">{errorText(create.error)}</p>}
+      {create.isError && <p className="error m-0" role="alert">{errorText(create.error)}</p>}
       <button type="submit" className="button primary" disabled={create.isPending}>{t.start.create}</button>
     </form>
   );

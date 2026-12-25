@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { anonymousPage, createGroupWithCar, today } from './helpers';
+import { anonymousPage, createGroupWithCar, openSetting, today } from './helpers';
 
 /** A group whose car is not out: free now, reserved tomorrow, kilometres in this month. */
 async function quietGroup(page: Page) {
@@ -93,13 +93,15 @@ test('light or dark is chosen in the profile and stays on this device', async ({
   await open(page, '/profile');
   const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   const light = await background();
-  await page.getByRole('button', { name: 'Dunkel' }).click();
-  await expect(page.getByRole('button', { name: 'Dunkel' })).toHaveAttribute('aria-pressed', 'true');
+  const choice = await openSetting(page, 'Darstellung Wie das Gerät');
+  await choice.getByRole('radio', { name: 'Dunkel' }).click();
+  await expect(choice.getByRole('radio', { name: 'Dunkel' })).toBeChecked();
   const dark = await background();
   expect(dark).not.toBe(light);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(await background()).toBe(dark);
-  await page.getByRole('button', { name: 'Wie das Gerät' }).click();
+  // The sheet has an address: it is open again after loading
+  await choice.getByRole('radio', { name: 'Wie das Gerät' }).click();
   expect(await background()).toBe(light);
 });

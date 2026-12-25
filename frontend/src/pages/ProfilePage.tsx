@@ -1,147 +1,245 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiFetch, errorText } from '../lib/api';
-import type { Me } from '../lib/types';
-import { ME_KEY } from '../hooks/useMe';
-import { useDrafts } from '../hooks/useDrafts';
-import { useSession } from '../hooks/useSession';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { APP_NAME } from '../app/brand';
-import { useFeedback } from '../components/feedback-context';
-import { useT } from '../i18n';
-import { CreateGroup } from './StartPage';
-import { ApiKeys, ChangePassword, DeleteAccount, Devices, EmailAddress, MyData, Notifications, SignInSection } from './AccountSections';
-import { useCallbackParams } from '../hooks/useCallbackParams';
-import { useOidcLabel } from '../hooks/useOidcLabel';
-import { callbackErrorText } from '../lib/oidc';
 import { AppearanceChoice } from '../components/AppearanceChoice';
-import { ChevronRightIcon } from '../components/Icons';
+import { useFeedback } from '../components/feedback-context';
+import {
+  BellIcon, ContrastIcon, DevicesIcon, DownloadIcon, GlobeIcon, KeyIcon, LinkIcon, LockIcon, LogoutIcon, MailIcon, PlusIcon,
+  ShieldIcon, SlidersIcon, TrashIcon, UserIcon, UsersIcon,
+} from '../components/Icons';
 import { LegalLinks } from '../components/LegalLinks';
-import { OwnSecurityLog } from './SecurityLog';
+import { SettingGroup, SettingRow } from '../components/SettingRow';
+import { Sheet } from '../components/Sheet';
+import { useApiKeys } from '../hooks/useApiKeys';
+import { useCallbackParams } from '../hooks/useCallbackParams';
+import { useDevices } from '../hooks/useDevices';
+import { useDrafts } from '../hooks/useDrafts';
+import { useMeta } from '../hooks/useMeta';
+import { useNotifications } from '../hooks/useNotifications';
+import { useOidcLabel } from '../hooks/useOidcLabel';
+import { useOpenSheet, useSheetAfterReturn } from '../hooks/useOpenSheet';
+import { useSession } from '../hooks/useSession';
+import { useSignedOut } from '../hooks/useSignedOut';
+import { useT } from '../i18n';
+import { apiFetch, errorText } from '../lib/api';
+import { storedAppearance } from '../lib/appearance';
+import { callbackErrorText } from '../lib/oidc';
+import { ApiKeys } from './account/ApiKeys';
+import { DeleteAccount } from './account/DeleteAccount';
+import { Devices } from './account/Devices';
+import { EmailForm } from './account/Email';
+import { MyData } from './account/MyData';
+import { Notifications } from './account/Notifications';
+import { PasswordForm } from './account/Password';
+import { LanguageChoice, NameForm } from './account/Personal';
+import { ProviderLink } from './account/SignIn';
+import { LatestEvent, OwnSecurityLog } from './SecurityLog';
+import { CreateGroup } from './StartPage';
 
-const LANGUAGE_NAMES = { de: 'Deutsch', en: 'English' } as const;
-
+/** Everything a person sets for themselves: rows with what is set, each part in a sheet of its own. */
 export function ProfilePage() {
   const t = useT();
   const me = useSession();
+  const [open, show] = useOpenSheet();
   // Back from the provider: #oidc=linked, #reauth=ok or #error=<code>
   const callback = useCallbackParams();
+  const [problem, setProblem] = useState(() => callbackErrorText(callback.error));
+  useSheetAfterReturn(open, show, !!(callback.oidc || callback.reauth || callback.error));
   const provider = useOidcLabel();
   const { toast } = useFeedback();
   useEffect(() => {
     if (callback.oidc === 'linked') toast(t.account.linked(provider));
     if (callback.reauth === 'ok') toast(t.account.reauthDone);
   }, [callback, provider, t, toast]);
+  const close = () => {
+    setProblem('');
+    show(null);
+  };
+  const error = problem && <p className="error" role="alert">{problem}</p>;
   return (
     <>
       <h1>{t.profile.title}</h1>
       <p className="subtle">{t.profile.signedInAs(me.username)}</p>
-      {callback.error && (
-        <p className="error" role="alert">{callbackErrorText(callback.error)}</p>
-      )}
-      <ProfileForm me={me} />
-      <AppearanceChoice title={t.profile.appearance} hint={t.profile.appearanceHint} options={t.profile.appearances} />
-      {me.groups.length > 0 && (
-        <section>
-          <h2>{t.nav.switchGroup}</h2>
-          <ul className="group">
-            {me.groups.map((g) => (
-              <li key={g.id}><Link className="row" to={`/g/${g.id}`}><span className="main"><span className="title">{g.name}</span></span><ChevronRightIcon /></Link></li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <details className="mt-1">
-        <summary className="link-button">{t.start.createAnother}</summary>
-        <CreateGroup />
-        <p><Link to="/import">{t.start.importGroup}</Link></p>
-      </details>
-      {me.role === 'admin' && (
-        <p><Link className="button" to="/admin">{t.nav.admin}</Link></p>
-      )}
-      <Notifications />
-      <EmailAddress />
-      <SignInSection />
-      <ChangePassword />
-      <Devices />
-      <ApiKeys />
-      <OwnSecurityLog />
-      <MyData />
-      <Logout />
-      <DeleteAccount />
+      {!open && error}
+      <div className="settings">
+        <div>
+          <Personal show={show} />
+          <Groups show={show} />
+          <Connections show={show} />
+        </div>
+        <div>
+          <Security show={show} />
+          <Data show={show} />
+        </div>
+      </div>
       <p className="subtle version">{APP_NAME} {__APP_VERSION__}</p>
       <LegalLinks />
+      {open && <OpenSheet name={open} error={error} onClose={close} />}
     </>
   );
 }
 
-function ProfileForm({ me }: { me: Me }) {
-  const t = useT();
-  const { toast } = useFeedback();
-  const queryClient = useQueryClient();
-  const [name, setName] = useState(me.display_name);
-  const [locale, setLocale] = useState<string>(me.locale ?? '');
-  const save = useMutation({
-    mutationFn: () =>
-      apiFetch<Me>('/v1/auth/me', {
-        method: 'PATCH',
-        body: JSON.stringify({ display_name: name.trim(), locale: locale || null }),
-      }),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(ME_KEY, updated);
-      void queryClient.invalidateQueries({ queryKey: ['group'] });
-      toast(t.common.saved);
-    },
-  });
-  const changed = name.trim() !== me.display_name || (locale || null) !== me.locale;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    save.mutate();
-  };
+interface GroupProps {
+  show: (sheet: string) => void;
+}
+
+function Personal({ show }: GroupProps) {
+  const p = useT().profile;
+  const me = useSession();
   return (
-    <form className="card form" onSubmit={submit}>
-      <label className="field">
-        <span>{t.profile.displayName}</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
-      </label>
-      <label className="field">
-        <span>{t.profile.language}</span>
-        <select value={locale} onChange={(e) => setLocale(e.target.value)}>
-          <option value="">{t.profile.languageAuto}</option>
-          {Object.entries(LANGUAGE_NAMES).map(([code, label]) => (
-            <option key={code} value={code} lang={code}>{label}</option>
-          ))}
-        </select>
-      </label>
-      {save.isError && <p className="error" role="alert">{errorText(save.error)}</p>}
-      <button type="submit" className="button" disabled={save.isPending || !changed}>{t.common.save}</button>
-    </form>
+    <SettingGroup title={p.personal}>
+      <SettingRow icon={<UserIcon />} title={p.name} value={me.display_name} onOpen={() => show('name')} />
+      <SettingRow icon={<GlobeIcon />} title={p.language} value={me.locale ? p.languages[me.locale] : p.languageAuto} onOpen={() => show('language')} />
+      <SettingRow icon={<ContrastIcon />} title={p.appearance} value={p.appearances[storedAppearance()]} onOpen={() => show('appearance')} />
+    </SettingGroup>
   );
 }
 
-function Logout() {
+/** Each leads to the page of the group, where its members, cars and settings are. */
+function Groups({ show }: GroupProps) {
+  const p = useT().profile;
+  const { groups } = useSession();
+  return (
+    <SettingGroup title={p.households}>
+      {groups.map((group) => (
+        <SettingRow
+          key={group.id}
+          icon={<UsersIcon />}
+          title={group.name}
+          value={group.role === 'admin' ? p.groupAdmin : p.groupMember}
+          to={`/g/${group.id}/group`}
+        />
+      ))}
+      <SettingRow icon={<PlusIcon />} title={groups.length ? p.newGroupName : p.firstGroupName} onOpen={() => show('group')} />
+      <SettingRow icon={<DownloadIcon />} title={p.importGroup} value={p.importShort} to="/import" />
+    </SettingGroup>
+  );
+}
+
+function Connections({ show }: GroupProps) {
   const t = useT();
-  const { confirm } = useFeedback();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const { notifications: n, apiKeys: k } = t;
+  const push = !!useMeta().data?.vapid_public_key;
+  // A key belongs to a group
+  const inGroup = useSession().groups.length > 0;
+  const notified = useNotifications().data;
+  const keys = useApiKeys().data;
+  if (!push && !inGroup) return null;
+  const said = notified && (notified.devices === 0 ? n.nowhere : notified.this_device ? n.here : n.elsewhere);
+  return (
+    <SettingGroup title={t.profile.connections}>
+      {push && <SettingRow icon={<BellIcon />} title={n.title} value={said} onOpen={() => show('notifications')} />}
+      {inGroup && <SettingRow icon={<KeyIcon />} title={k.title} value={keys && k.count(keys.length)} onOpen={() => show('keys')} />}
+    </SettingGroup>
+  );
+}
+
+function Security({ show }: GroupProps) {
+  const t = useT();
+  const a = t.account;
+  const me = useSession();
+  const meta = useMeta().data;
+  const provider = useOidcLabel();
+  const devices = useDevices().data;
+  return (
+    <SettingGroup title={t.profile.security}>
+      {hasEmail(meta, me) && (
+        <SettingRow icon={<MailIcon />} title={a.email} value={me.email_pending ? a.emailWaiting : (me.email ?? a.noEmail)} onOpen={() => show('email')} />
+      )}
+      {(meta?.oidc || me.oidc) && (
+        <SettingRow icon={<LinkIcon />} title={a.signInWith(provider)} value={me.oidc ? a.isLinked(linkedAs(me)) : a.isNotLinked} onOpen={() => show('signin')} />
+      )}
+      {meta?.password_login !== false && (
+        <SettingRow icon={<LockIcon />} title={a.passwordName} value={me.has_password === false ? a.noPassword(provider) : a.hasPassword} onOpen={() => show('password')} />
+      )}
+      <SettingRow icon={<DevicesIcon />} title={a.devicesName} value={devices && a.devicesCount(devices.length)} onOpen={() => show('devices')} />
+      <SettingRow icon={<ShieldIcon />} title={t.security.ownName} value={<LatestEvent />} onOpen={() => show('log')} />
+    </SettingGroup>
+  );
+}
+
+function Data({ show }: GroupProps) {
+  const t = useT();
+  const a = t.account;
+  const me = useSession();
+  const { confirm, toast } = useFeedback();
+  const signedOut = useSignedOut();
   const logout = useMutation({
     mutationFn: () => apiFetch<void>('/v1/auth/logout', { method: 'POST' }),
-    onSuccess: () => {
-      window.dispatchEvent(new Event('carshare:logout'));
-      queryClient.clear();
-      queryClient.setQueryData(ME_KEY, null);
-      navigate('/');
-    },
+    onSuccess: signedOut,
+    onError: (error) => toast(errorText(error)),
   });
-  const drafts = useDrafts();
-  const onLogout = async () => {
-    const question = drafts.length > 0 ? t.offline.logoutWithDrafts(drafts.length) : t.auth.confirmLogout;
-    if (await confirm(question, { confirmLabel: t.auth.logout, danger: drafts.length > 0 })) logout.mutate();
+  // What was entered without a connection is only on this device
+  const drafts = useDrafts().length;
+  const ask = async () => {
+    const question = drafts > 0 ? t.offline.logoutWithDrafts(drafts) : t.auth.confirmLogout;
+    if (await confirm(question, { confirmLabel: t.auth.logout, danger: drafts > 0 })) logout.mutate();
   };
   return (
-    <div className="button-row">
-      <button type="button" className="button" onClick={onLogout} disabled={logout.isPending}>{t.auth.logout}</button>
-      {logout.isError && <p className="error" role="alert">{errorText(logout.error)}</p>}
-    </div>
+    <SettingGroup title={t.profile.data}>
+      <SettingRow icon={<DownloadIcon />} title={a.myData} value={a.myDataShort} onOpen={() => show('data')} />
+      {me.role === 'admin' && <SettingRow icon={<SlidersIcon />} title={t.nav.admin} value={t.admin.short} to="/admin" />}
+      <SettingRow icon={<LogoutIcon />} title={t.auth.logout} onAct={() => void ask()} disabled={logout.isPending} />
+      <SettingRow icon={<TrashIcon />} title={a.deleteTitle} danger onOpen={() => show('delete')} />
+    </SettingGroup>
   );
+}
+
+type Session = ReturnType<typeof useSession>;
+
+/** Without e-mail on the instance an address is useless; an old one can still be removed. */
+const hasEmail = (meta: ReturnType<typeof useMeta>['data'], me: Session) => !!(meta?.mail || me.email);
+
+const linkedAs = (me: Session) => me.oidc?.email ?? me.oidc?.preferred_username ?? null;
+
+/** The sheet of that name; nothing for a name that is unknown or not for this person. */
+function OpenSheet({ name, error, onClose }: { name: string; error: ReactNode; onClose: () => void }) {
+  const t = useT();
+  const { profile: p, account: a } = t;
+  const me = useSession();
+  const meta = useMeta().data;
+  const provider = useOidcLabel();
+  const sheet = (row: string, title: string, children: ReactNode, more: { text?: string; fields?: boolean } = {}) => (
+    <Sheet key={name} name={row} title={title} onClose={onClose} {...more}>{error}{children}</Sheet>
+  );
+  switch (name) {
+    case 'name':
+      return sheet(p.name, p.nameTitle, <NameForm onDone={onClose} />, { fields: true });
+    case 'language':
+      return sheet(p.language, p.languageTitle, <LanguageChoice />);
+    case 'appearance':
+      return sheet(p.appearance, p.appearanceTitle, <AppearanceChoice label={p.appearance} options={p.appearances} />, { text: p.appearanceHint });
+    case 'group':
+      return sheet(me.groups.length ? p.newGroupName : p.firstGroupName, p.newGroupTitle, <CreateGroup />, { text: p.newGroupText, fields: true });
+    case 'notifications':
+      if (!meta?.vapid_public_key) return null;
+      return sheet(t.notifications.title, t.notifications.question, <Notifications />);
+    case 'keys':
+      if (me.groups.length === 0) return null;
+      return sheet(t.apiKeys.title, t.apiKeys.sheetTitle, <ApiKeys />, { text: t.apiKeys.intro });
+    case 'email':
+      if (!hasEmail(meta, me)) return null;
+      return sheet(a.email, me.email ? a.emailCurrent(me.email) : a.emailNone, <EmailForm />, { text: a.emailHint });
+    case 'signin':
+      if (!meta?.oidc && !me.oidc) return null;
+      return sheet(a.signInWith(provider), me.oidc ? a.linkedAs(provider, linkedAs(me)) : a.linkTitle(provider), <ProviderLink />, {
+        text: me.oidc ? undefined : a.notLinked(provider),
+      });
+    case 'password':
+      if (meta?.password_login === false) return null;
+      return sheet(a.passwordName, me.has_password === false ? a.setPassword : a.password, <PasswordForm onDone={onClose} />, {
+        text: me.has_password === false ? a.onlyProvider(provider) : undefined,
+        fields: true,
+      });
+    case 'devices':
+      return sheet(a.devicesName, a.devices, <Devices />);
+    case 'log':
+      return sheet(t.security.ownName, t.security.ownTitle, <OwnSecurityLog />, { text: t.security.ownIntro });
+    case 'data':
+      return sheet(a.myData, a.myDataTitle, <MyData />, { text: a.myDataHint });
+    case 'delete':
+      return sheet(a.deleteTitle, a.deleteQuestion, <DeleteAccount />, { text: a.deleteIntro });
+    default:
+      return null;
+  }
 }

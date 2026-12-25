@@ -69,7 +69,7 @@ function Dashboard({ group, cars }: { group: Group; cars: Car[] }) {
       {activeCars.length === 0 && (
         <div className="notice">
           <p>{d.noCar}{' '}
-            {group.my_role === 'admin' ? <Link to={`/g/${gid}/group`}>{d.addCarNow}</Link> : d.askAdmin}</p>
+            {group.my_role === 'admin' ? <Link to={`/g/${gid}/group?open=car-new`}>{d.addCarNow}</Link> : d.askAdmin}</p>
         </div>
       )}
 
