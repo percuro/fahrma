@@ -1,6 +1,6 @@
 # Keys for other apps
 
-Other apps can read a group's day with a key: a start page for the household such as vorzimma, Home Assistant or a shortcut shows who has the car today and tomorrow, whether a trip is still running, and where the person stands. A key can do nothing else. It cannot log in, record trips or fuel, reserve, see other members' money, the group's settings or the account, or create other keys.
+Other apps can read a group's day with a key: a start page for the household such as vorzimma, Home Assistant or a shortcut shows who has the car today and tomorrow, whether a trip is still running, and where the person stands. A key made by hand can do nothing else. vorzimma can also be [connected](#connecting-vorzimma) and then reserves the cars and records trips as well. No key can log in, enter fuel or expenses, see other members' money, the group's settings or the account, or create other keys.
 
 For tools of whoever hosts an instance there is a separate [operator API](operator-api.md); it has nothing to do with these keys.
 
@@ -11,6 +11,7 @@ In the profile, under **Keys for other apps**: give it a name ("Start page"), ch
 | May | Allows |
 |---|---|
 | read | `GET /api/v1/groups/{id}/today`, `GET /api/v1/groups/{id}/days` |
+| drive | `GET …/drive`, `GET` and `POST …/reservations`, `PUT` and `DELETE …/reservations/{reservation}`, `POST …/trips`, `POST …/trips/{trip}/finish`; only by [connecting](#connecting-vorzimma), from 0.20.0 |
 
 A key belongs to its person and one group, and it answers for that person: `mine` and `balance` are theirs. When the person leaves the group, is deactivated or deletes the account, the key stops working. Revoking it in the profile takes effect at once. The profile lists when each key was used last; creating and revoking appear in the person's security log, and a wrong key appears among the failed attempts of the instance.
 
@@ -64,9 +65,27 @@ From 0.17.0, `GET …/days?from=2026-12-07&to=2026-12-13` answers for a week or 
 
 A key created before this release can read it as well.
 
+## Connecting vorzimma
+
+From 0.20.0. With `VORZIMMA_URL` set, vorzimma can ask for its key itself instead of having one copied over. The person starts in vorzimma, fahrma opens, says in words what vorzimma may do, and asks which group; one tap later both are connected. The key is an ordinary one: listed in the profile under the host of `VORZIMMA_URL`, bound to the person and the group, revoked there or in vorzimma.
+
+How it works, for the curious and for other start pages:
+
+1. The start page opens `/connect#state=…&code_challenge=…&scopes=read,drive` in the browser: `state` is random (16 to 128 characters of `A–Z a–z 0–9 _ -`), `code_challenge` the base64url SHA-256 of a secret it keeps (as in PKCE, `S256`). Both are in the fragment, so no server and no log sees them. With `?via=provider` before the `#`, someone logged out goes straight to the login provider.
+2. The person agrees. The browser goes to `VORZIMMA_URL/connected#code=…&state=…`, or with `#error=declined&state=…`. The address is the configured one, never one from the request.
+3. The start page's server collects the key, once and within two minutes:
+
+```sh
+curl -X POST https://car.example.org/api/v1/connect/token -H "Content-Type: application/json" \
+  -d '{"code": "…", "code_verifier": "…"}'
+# 201 {"token": "ak_…", "scopes": ["read", "drive"], "group_id": 1, "group_name": "Our car", "account": "Alex"}
+```
+
+A wrong secret uses the code up. Scopes this version does not know are left out, so an older fahrma can be connected with a newer start page. `DELETE /api/v1/connect/token` with the key itself revokes it: that is how a start page ends the connection from its side.
+
 ## Stability
 
-`GET /health`, `GET …/today` and `GET …/days` are stable: fields are only added, never removed or changed, and a test compares them with the release that introduced them on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it anyway.
+`GET /health`, `GET …/today` and `GET …/days` are stable: fields are only added, never removed or changed, and a test compares them with the release that introduced them on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it, except for the addresses of **drive** and `DELETE /connect/token`: they are there for vorzimma, which keeps up with them, and may still change.
 
 ## Errors
 
@@ -74,11 +93,14 @@ Errors come as `{"detail": {"code": "…", "params": {…}, "message": "…"}}`.
 
 | Status | Code | Meaning |
 |---|---|---|
+| 400 | `connect_code_invalid` | Wrong, used or expired code, or the wrong secret for it: start again |
 | 401 | `token_invalid` | Unknown, revoked or expired key, or the account is deactivated |
 | 403 | `token_not_allowed` | A key cannot use this address |
 | 403 | `token_missing_scope` | The key may not do this (`params.scope`) |
 | 403 | `token_other_group` | The key is for another group |
+| 404 | `connect_off` | `VORZIMMA_URL` is not set |
 | 404 | `group_not_found` | The person is not (any more) in this group |
+| 422 | `connect_nothing_known` | None of the scopes asked for exists here |
 | 422 | `date_out_of_range` | `date` is neither today nor tomorrow (`params.today`) |
 | 422 | `invalid_range` | `to` is before `from` |
 | 422 | `range_too_long` | More than 62 days at once |

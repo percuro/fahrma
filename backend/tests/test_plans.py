@@ -379,9 +379,9 @@ class OperatorApiTests(OperatorTestCase):
         response = self.operator.put("/v1/operator/groups/999/plan", json={"plan": "plus"})
         self.assertEqual(code(response, 404), "group_not_found")
 
-    def test_csrf_still_applies_elsewhere(self):
+    def test_the_operator_token_opens_nothing_else(self):
         response = self.operator.post("/v1/groups", json={"name": "No"})
-        self.assertEqual(code(response, 403), "csrf_rejected")
+        self.assertEqual(code(response, 401), "token_invalid")
 
 
 class BillingTokenTests(OperatorTestCase):

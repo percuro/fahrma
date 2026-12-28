@@ -21,6 +21,7 @@ import { useOpenSheet, useSheetAfterReturn } from '../hooks/useOpenSheet';
 import { useSession } from '../hooks/useSession';
 import { useSignedOut } from '../hooks/useSignedOut';
 import { useT } from '../i18n';
+import { useApiKeysT } from '../i18n/apiKeys';
 import { apiFetch, errorText } from '../lib/api';
 import { storedAppearance } from '../lib/appearance';
 import { callbackErrorText } from '../lib/oidc';
@@ -118,7 +119,8 @@ function Groups({ show }: GroupProps) {
 
 function Connections({ show }: GroupProps) {
   const t = useT();
-  const { notifications: n, apiKeys: k } = t;
+  const n = t.notifications;
+  const k = useApiKeysT();
   const push = !!useMeta().data?.vapid_public_key;
   // A key belongs to a group
   const inGroup = useSession().groups.length > 0;
@@ -196,6 +198,7 @@ const linkedAs = (me: Session) => me.oidc?.email ?? me.oidc?.preferred_username 
 function OpenSheet({ name, error, onClose }: { name: string; error: ReactNode; onClose: () => void }) {
   const t = useT();
   const { profile: p, account: a } = t;
+  const keys = useApiKeysT();
   const me = useSession();
   const meta = useMeta().data;
   const provider = useOidcLabel();
@@ -216,7 +219,7 @@ function OpenSheet({ name, error, onClose }: { name: string; error: ReactNode; o
       return sheet(t.notifications.title, t.notifications.question, <Notifications />);
     case 'keys':
       if (me.groups.length === 0) return null;
-      return sheet(t.apiKeys.title, t.apiKeys.sheetTitle, <ApiKeys />, { text: t.apiKeys.intro });
+      return sheet(keys.title, keys.sheetTitle, <ApiKeys />, { text: keys.intro });
     case 'email':
       if (!hasEmail(meta, me)) return null;
       return sheet(a.email, me.email ? a.emailCurrent(me.email) : a.emailNone, <EmailForm />, { text: a.emailHint });

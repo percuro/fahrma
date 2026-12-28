@@ -6,6 +6,7 @@ import { StartPage } from '../pages/StartPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { TripFormPage } from '../pages/TripFormPage';
 import { lazyPage } from './lazy';
+import { takeConnectRequest } from '../lib/connect';
 import { takeEntryMarks } from '../lib/entry';
 
 // The start, the group's overview and the trip form are what people open most, so they are in
@@ -18,6 +19,7 @@ const page = {
   forgotPassword: lazyPage(() => import('../pages/ForgotPasswordPage'), (m) => m.ForgotPasswordPage),
   profile: lazyPage(() => import('../pages/ProfilePage'), (m) => m.ProfilePage),
   admin: lazyPage(() => import('../pages/AdminPage'), (m) => m.AdminPage),
+  connect: lazyPage(() => import('../pages/ConnectPage'), (m) => m.ConnectPage),
   import: lazyPage(() => import('../pages/ImportPage'), (m) => m.ImportPage),
   fuel: lazyPage(() => import('../pages/FuelFormPage'), (m) => m.FuelFormPage),
   expense: lazyPage(() => import('../pages/ExpenseFormPage'), (m) => m.ExpenseFormPage),
@@ -40,6 +42,8 @@ const standalone = { HydrateFallback: Loading, errorElement: <PageFailed /> };
 
 // Before the router reads the address: the marks of the app that opened this one (lib/entry.ts)
 takeEntryMarks();
+// …and what the overview asks for when it wants to be connected (lib/connect.ts)
+takeConnectRequest();
 
 export const router = createBrowserRouter([
   { path: '/invite', lazy: page.invite, ...standalone },
@@ -60,6 +64,7 @@ export const router = createBrowserRouter([
           { path: 'profile', lazy: page.profile },
           { path: 'admin', lazy: page.admin },
           { path: 'import', lazy: page.import },
+          { path: 'connect', lazy: page.connect },
           { path: 'g/:groupId', element: <DashboardPage /> },
           { path: 'g/:groupId/trip/new', element: <TripFormPage /> },
           { path: 'g/:groupId/trip/:tripId', element: <TripFormPage /> },
