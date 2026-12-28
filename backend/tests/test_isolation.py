@@ -28,6 +28,7 @@ ROUTES = {
     ("POST", "/v1/groups/{group_id}/invites"): (404, None),
     ("GET", "/v1/groups/{group_id}/audit"): (404, None),
     ("GET", "/v1/groups/{group_id}/cars"): (404, None),
+    ("GET", "/v1/groups/{group_id}/drive"): (404, None),
     ("POST", "/v1/groups/{group_id}/cars"): (404, {"name": "Mine", "start_odometer_km": 0}),
     ("PUT", "/v1/groups/{group_id}/cars/{car_id}"): (404, {"name": "Mine", "start_odometer_km": 0}),
     ("GET", "/v1/groups/{group_id}/cars/{car_id}/stats"): (404, None),

@@ -8,12 +8,16 @@ from app.models.group import Group
 from app.models.user import User
 
 SCOPE_READ = "read"
-SCOPES = (SCOPE_READ,)
+# Reserving a car, setting off and coming back. Only a connection with the household's overview gets
+# it (connect_service), no key made by hand
+SCOPE_DRIVE = "drive"
+SCOPES = (SCOPE_READ, SCOPE_DRIVE)
 
 
 class ApiToken(Base):
-    """A key for another app (a start page, a shortcut): reads the day of one group for its owner,
-    nothing else (see token_service). Only its hash is stored."""
+    """A key for another app (a start page, a shortcut): reads the day of one group for its owner
+    and, with "drive", reserves the cars and records trips; nothing else (see token_service).
+    Only its hash is stored."""
 
     __tablename__ = "api_tokens"
 
@@ -23,7 +27,7 @@ class ApiToken(Base):
     group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
     label: Mapped[str] = mapped_column(String(80), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
-    # Comma-separated; only "read" so far
+    # Comma-separated
     scopes: Mapped[str] = mapped_column(String(32), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

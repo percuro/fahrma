@@ -59,9 +59,12 @@ class ApiContractTest(unittest.TestCase):
                     self.assertIn(INTERNAL_NOTE, operation["description"], (method, path))
         self.assertEqual(stable, set(STABLE_ROUTES))
 
-    def test_a_key_reaches_only_stable_routes(self):
-        self.assertEqual(set(TOKEN_ROUTES), STABLE_ROUTES - {("GET", "/health")})
-        self.assertEqual(KEY_READABLE_INTERNAL, frozenset())
+    def test_a_key_reaches_only_stable_routes_and_what_a_connection_uses(self):
+        self.assertEqual(set(TOKEN_ROUTES) - KEY_READABLE_INTERNAL, STABLE_ROUTES - {("GET", "/health")})
+        # The household's overview uses these once it is connected (connect_service), no other key does
+        self.assertEqual(
+            {scope for route, scope in TOKEN_ROUTES.items() if route in KEY_READABLE_INTERNAL}, {"drive", "any"}
+        )
 
     def test_the_stable_schema_has_only_stable_operations_and_their_components(self):
         schema = current()

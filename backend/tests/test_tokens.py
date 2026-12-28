@@ -9,18 +9,13 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.models.api_token import ApiToken
 from app.services.auth_service import utcnow
-from app.services.token_service import TOKEN_ROUTES, token_rate_limiter
+from app.services.token_service import ANY_SCOPE, TOKEN_ROUTES, token_rate_limiter
 from tests.support import PASSWORD
 from tests.test_api import GroupSetupMixin
 
 
 def code(response) -> str:
     return response.json()["detail"]["code"]
-
-
-# No change is reachable with a key, so the CSRF check keeps refusing changes without a browser
-# first; reading routes refuse a key themselves
-REFUSED = ("token_not_allowed", "csrf_rejected")
 
 
 def all_routes() -> set[tuple[str, str]]:
@@ -68,10 +63,17 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
 
     def test_only_listed_routes_are_reachable_with_a_key(self):
         token = self.make()
+        with self.env.SessionLocal() as db:
+            # Only a connection gets it (tests/test_connect.py)
+            db.get(ApiToken, token["id"]).scopes = "read,drive"
+            db.commit()
         values = {"group_id": self.gid}
         anonymous = self.env.client(None)
         for method, template in sorted(all_routes()):
             path = re.sub(r"\{(\w+)\}", lambda m: str(values.get(m.group(1), 1)), template)
+            if TOKEN_ROUTES.get((method, template)) == ANY_SCOPE:
+                # It would end the key; tests/test_connect.py does that
+                continue
             body = {} if method in ("POST", "PUT", "PATCH") else None
             response = self.call(token, method, path, json=body)
             if (method, template) in TOKEN_ROUTES:
@@ -79,7 +81,7 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
             elif anonymous.request(method, path, json=body).status_code == 401:
                 # Everything else that needs an account stays closed, whatever it is
                 self.assertEqual(response.status_code, 403, (method, template, response.text))
-                self.assertIn(code(response), REFUSED, (method, template))
+                self.assertEqual(code(response), "token_not_allowed", (method, template))
 
     def test_never_the_account_the_household_or_the_keys(self):
         token = self.make()
@@ -93,12 +95,28 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
             ("GET", f"{self.base}/trips"),
             ("GET", f"{self.base}/balance"),
             ("GET", f"{self.base}/export.json"),
-            ("POST", f"{self.base}/trips"),
+            ("POST", f"{self.base}/cars"),
             ("GET", "/v1/admin/users"),
         ):
             response = self.call(token, method, path, json={})
             self.assertEqual(response.status_code, 403, path)
-            self.assertEqual(code(response), "token_not_allowed" if method == "GET" else "csrf_rejected", path)
+            self.assertEqual(code(response), "token_not_allowed", path)
+
+    def test_a_key_made_by_hand_only_reads(self):
+        token = self.make()
+        for method, path in (
+            ("GET", f"{self.base}/drive"),
+            ("GET", f"{self.base}/reservations"),
+            ("POST", f"{self.base}/reservations"),
+            ("PUT", f"{self.base}/reservations/1"),
+            ("DELETE", f"{self.base}/reservations/1"),
+            ("POST", f"{self.base}/trips"),
+            ("POST", f"{self.base}/trips/1/finish"),
+        ):
+            refused = self.call(token, method, path, json={})
+            self.assertEqual((refused.status_code, code(refused)), (403, "token_missing_scope"), path)
+        body = {"label": "Start page", "group_id": self.gid, "scopes": ["drive"]}
+        self.assertEqual(self.alex.post("/v1/account/tokens", json=body).status_code, 422)
 
     def test_a_key_reaches_only_its_household(self):
         other = self.alex.post("/v1/groups", json={"name": "Second group"}).json()

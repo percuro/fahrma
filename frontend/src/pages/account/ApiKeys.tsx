@@ -7,6 +7,7 @@ import { API_KEYS_KEY, useApiKeys } from '../../hooks/useApiKeys';
 import { useFormat } from '../../hooks/useFormat';
 import { useSession } from '../../hooks/useSession';
 import { useT } from '../../i18n';
+import { useApiKeysT } from '../../i18n/apiKeys';
 import { apiFetch, errorText } from '../../lib/api';
 import type { ApiKey, ApiKeyCreated } from '../../lib/types';
 import { GroupChoice } from './GroupChoice';
@@ -14,7 +15,7 @@ import { GroupChoice } from './GroupChoice';
 /** Keys for other apps (a start page, a shortcut): read one group's day, nothing else. */
 export function ApiKeys() {
   const t = useT();
-  const k = t.apiKeys;
+  const k = useApiKeysT();
   const f = useFormat();
   const several = useSession().groups.length > 1;
   const { confirm } = useFeedback();
@@ -49,6 +50,7 @@ export function ApiKeys() {
                 <span className="meta">
                   {[
                     several && key.group_name,
+                    key.scopes.includes('drive') && k.mayDrive,
                     key.last_used_at ? k.lastUsed(f.date(key.last_used_at)) : k.neverUsed,
                     key.expires_at && k.expires(f.date(key.expires_at)),
                   ].filter(Boolean).join(' · ')}
@@ -75,7 +77,7 @@ export function ApiKeys() {
 
 function NewKey({ onCreated, onCancel }: { onCreated: (key: ApiKeyCreated) => void; onCancel: () => void }) {
   const t = useT();
-  const k = t.apiKeys;
+  const k = useApiKeysT();
   const queryClient = useQueryClient();
   const { groups } = useSession();
   const [label, setLabel] = useState('');

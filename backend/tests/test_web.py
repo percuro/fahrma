@@ -68,7 +68,7 @@ class WebTest(unittest.TestCase):
             response = bare.put("/api/v1/operator/groups/999/plan", json={"plan": None})
             self.assertEqual(response.json()["detail"]["code"], "group_not_found")
             # Paths that merely contain the prefix are still checked
-            response = bare.post("/api/v1/groups/v1/operator/x", json={})
+            response = TestClient(self.client.app).post("/api/v1/groups/v1/operator/x", json={})
             self.assertEqual(response.json()["detail"]["code"], "csrf_rejected")
 
 

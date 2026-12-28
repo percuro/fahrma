@@ -45,6 +45,40 @@ class Today(BaseModel):
     balance: TodayBalance | None
 
 
+class DriveTrip(BaseModel):
+    id: int
+    date: date
+    start_km: int
+    # Who recorded it
+    name: str
+    mine: bool
+
+
+class DriveCar(BaseModel):
+    id: int
+    name: str
+    # The odometer after the last finished trip: the proposal for setting off
+    last_km: int
+    open_trip: DriveTrip | None
+
+
+class DrivePerson(BaseModel):
+    id: int
+    name: str
+    me: bool
+
+
+class Drive(BaseModel):
+    """What a form for reserving, setting off and coming back needs (GET /groups/{id}/drive)."""
+
+    # The group's today
+    today: date
+    # Not the archived ones
+    cars: list[DriveCar]
+    # Active members, whom a reservation or a trip can be for
+    people: list[DrivePerson]
+
+
 class Days(BaseModel):
     """Several days of the group (GET /groups/{id}/days). No money, not even the person's own."""
 

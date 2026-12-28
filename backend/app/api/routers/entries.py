@@ -1,9 +1,10 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.api.dependencies.clock import get_group_today
 from app.api.dependencies.group import require_member
+from app.errors import AppError
 from app.models.trip import Trip
 from app.schemas.entries import (
     ExpenseRead,
@@ -31,6 +32,13 @@ def _replayed(ctx: GroupContext, key: str | None, kind: str, loader, response: R
     response.status_code = status.HTTP_200_OK
     response.headers["Idempotent-Replayed"] = "true"
     return idempotency.load(ctx, earlier, loader)
+
+
+def _only_sets_off(request: Request, data: TripWrite) -> None:
+    """With a key a trip is begun and nothing else: what passengers paid is money, which the person
+    who connected did not hand over, and a trip that is already over has its km from the finish."""
+    if getattr(request.state, "api_token", None) is not None and (data.end_km is not None or data.external):
+        raise AppError(status.HTTP_403_FORBIDDEN, "token_not_allowed", "A key can only begin a trip")
 
 
 def _trip_reads(ctx: GroupContext, trips: list[Trip], today: date) -> list[TripRead]:
@@ -81,11 +89,13 @@ def read_trip(trip_id: int, ctx: GroupContext = Depends(require_member), today: 
 @trips_router.post("", response_model=TripRead, status_code=status.HTTP_201_CREATED)
 def create_trip(
     data: TripWrite,
+    request: Request,
     response: Response,
     ctx: GroupContext = Depends(require_member),
     today: date = Depends(get_group_today),
     key: str | None = Depends(idempotency_key),
 ):
+    _only_sets_off(request, data)
     trip = _replayed(ctx, key, "trip", entry_service.get_trip, response) or entry_service.create_trip(ctx, data, key)
     return _trip_reads(ctx, [trip], today)[0]
 

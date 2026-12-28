@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.20.0 – 2026-12-28
+
+- **Connected with a tap:** with `VORZIMMA_URL` set, vorzimma, the household's overview, no longer needs a key copied over. It opens fahrma, fahrma says in words what vorzimma may do and for which group, and after *Connect* it goes back. The connection is listed in the profile under the keys for other apps and can be ended there or in vorzimma.
+- **Reserving and driving from vorzimma:** connected like this, vorzimma may also reserve the cars, change and cancel reservations, and begin and finish trips. Fuel, expenses, settlements, the group and the account stay closed. Keys made by hand can still only read.
+- How connecting works: [docs/api.md](docs/api.md#connecting-vorzimma).
+- Fixed: in Safari, a tap on a link that leads out of the app could be undone by the app loading itself again.
+- Fixed: a key that was withdrawn but is still in use elsewhere could lock out the valid keys that come from the same address, for a quarter of an hour at a time.
+- Updated packages, among them FastAPI 0.168, SQLAlchemy 2.1.10, cryptography 51, Python 3.13.18 in the image, React Query and Vite 8.4. What every page needs is now a file of its own, so an update of the app loads less anew.
+- No migration.
+
 ## 0.19.0 – 2026-12-23
 
 Settings that say what is set, in the profile, the group and the administration.

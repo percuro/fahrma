@@ -1,0 +1,56 @@
+import { useI18n } from './context';
+
+// Only the profile speaks of keys: these words come with it, not with the app's start
+const de = {
+  title: 'Schlüssel für andere Apps',
+  intro: 'Mit einem Schlüssel kann eine andere App lesen, wer das Auto wann hat, ob eine Fahrt noch läuft und wo du stehst, zum Beispiel eine Startseite wie vorzimma. Mehr kann sie damit nicht: kein Zugang, keine Fahrten eintragen, keine Beträge anderer, keine Einstellungen.',
+  add: 'Neuen Schlüssel erstellen',
+  label: 'Wofür?',
+  labelHint: 'z. B. Startseite',
+  household: 'Gruppe',
+  number: (id: number) => `Nummer ${id}`,
+  mayRead: 'Darf lesen: die Reservierungen, laufende Fahrten, die Zahl der Fahrten und deinen eigenen Stand.',
+  mayDrive: 'reserviert und trägt Fahrten ein',
+  validity: 'Gültig',
+  untilRevoked: 'bis zum Widerrufen',
+  days: (n: number) => `${n} Tage`,
+  create: 'Schlüssel erstellen',
+  createdTitle: (label: string) => `Schlüssel für „${label}“.`,
+  onlyNow: 'Er wird nur jetzt angezeigt: Kopiere ihn in die andere App.',
+  theKey: 'Der neue Schlüssel',
+  lastUsed: (date: string) => `zuletzt benutzt am ${date}`,
+  neverUsed: 'noch nie benutzt',
+  expires: (date: string) => `gültig bis ${date}`,
+  revoke: 'Widerrufen',
+  revokeConfirm: (label: string) => `Schlüssel „${label}“ widerrufen? Die App, die ihn benutzt, kommt dann nicht mehr hinein.`,
+  sheetTitle: 'Was andere Apps dürfen',
+  count: (n: number) => (n === 0 ? 'Keiner' : n === 1 ? 'Einer aktiv' : `${n} aktiv`),
+};
+
+const en: typeof de = {
+  title: 'Keys for other apps',
+  intro: 'With a key, another app can read who has the car when, whether a trip is still running and where you stand, a start page such as vorzimma for example. It can do nothing else: no login, no recording trips, no amounts of others, no settings.',
+  add: 'Create a new key',
+  label: 'What for?',
+  labelHint: 'e.g. start page',
+  household: 'Group',
+  number: (id) => `number ${id}`,
+  mayRead: 'May read: the reservations, running trips, the number of trips and your own balance.',
+  mayDrive: 'reserves and records trips',
+  validity: 'Valid',
+  untilRevoked: 'until revoked',
+  days: (n) => `${n} days`,
+  create: 'Create key',
+  createdTitle: (label) => `Key for “${label}”.`,
+  onlyNow: 'It is shown only now: copy it into the other app.',
+  theKey: 'The new key',
+  lastUsed: (date) => `last used on ${date}`,
+  neverUsed: 'never used',
+  expires: (date) => `valid until ${date}`,
+  revoke: 'Revoke',
+  revokeConfirm: (label) => `Revoke the key “${label}”? The app that uses it can no longer get in.`,
+  sheetTitle: 'What other apps may do',
+  count: (n) => (n === 0 ? 'None' : `${n} active`),
+};
+
+export const useApiKeysT = () => (useI18n().lang === 'de' ? de : en);

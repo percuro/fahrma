@@ -12,9 +12,10 @@ from sqlalchemy import func, select
 
 from app.errors import AppError
 from app.models.car import Car
+from app.models.group import Membership
 from app.models.trip import Trip
 from app.models.user import User
-from app.services import balance_service, reservation_service
+from app.services import balance_service, car_service, reservation_service
 from app.services.access import GroupContext
 from app.services.reservation_service import MAX_RANGE_DAYS
 
@@ -80,6 +81,43 @@ def _reservation(ctx: GroupContext, found: dict, cars: dict[int, str], names: di
     }
 
 
+def _open_trip(ctx: GroupContext, trip: Trip, names: dict[int, str]) -> dict:
+    return {
+        "id": trip.id,
+        "date": trip.date,
+        "start_km": trip.start_km,
+        "name": names.get(trip.created_by, "?"),
+        "mine": trip.created_by == ctx.user.id,
+    }
+
+
+def drive_of(ctx: GroupContext, today: date) -> dict:
+    """The cars and people a reservation or a trip can be for (scope "drive")."""
+    cars = [car for car in car_service.list_cars(ctx) if not car["archived"]]
+    running = {car["open_trip_id"] for car in cars if car["open_trip_id"] is not None}
+    trips = {trip.id: trip for trip in ctx.db.scalars(select(Trip).where(Trip.id.in_(running)))} if running else {}
+    names = _names(ctx, {trip.created_by for trip in trips.values()})
+    people = ctx.db.execute(
+        select(User.id, User.display_name)
+        .join(Membership, Membership.user_id == User.id)
+        .where(Membership.group_id == ctx.group.id, Membership.active.is_(True))
+        .order_by(User.display_name, User.id)
+    ).all()
+    return {
+        "today": today,
+        "cars": [
+            {
+                "id": car["id"],
+                "name": car["name"],
+                "last_km": car["last_km"],
+                "open_trip": _open_trip(ctx, trips[car["open_trip_id"]], names) if car["open_trip_id"] else None,
+            }
+            for car in cars
+        ],
+        "people": [{"id": user_id, "name": name, "me": user_id == ctx.user.id} for user_id, name in people],
+    }
+
+
 def days_of(ctx: GroupContext, start: date, end: date, today: date) -> dict:
     """The reservations that touch the asked days, and how many trips were recorded in them. No money."""
     cars = _cars(ctx)
@@ -112,12 +150,8 @@ def day_of(ctx: GroupContext, day: date, today: date) -> dict:
         "reservations": [_reservation(ctx, r, cars, names) for r in reservations],
         "open_trips": [
             {
-                "id": trip.id,
+                **_open_trip(ctx, trip, names),
                 "car": cars.get(trip.car_id, "?"),
-                "date": trip.date,
-                "start_km": trip.start_km,
-                "name": names.get(trip.created_by, "?"),
-                "mine": trip.created_by == ctx.user.id,
             }
             for trip in trips
         ],
