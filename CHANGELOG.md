@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.1 – 2026-12-28
+
+- Fixed: *Connect* said that the group was not found when this device still remembered the account from before the group was made, until the page was loaded again. The same for new keys.
+- No migration.
+
 ## 0.20.0 – 2026-12-28
 
 - **Connected with a tap:** with `VORZIMMA_URL` set, vorzimma, the household's overview, no longer needs a key copied over. It opens fahrma, fahrma says in words what vorzimma may do and for which group, and after *Connect* it goes back. The connection is listed in the profile under the keys for other apps and can be ended there or in vorzimma.
