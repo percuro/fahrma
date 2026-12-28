@@ -106,6 +106,11 @@ class ConnectTest(GroupSetupMixin, unittest.TestCase):
             "start_km": 10000,
             "shares": [{"user_id": self.alex_id, "weight": 1}],
         }
+        # What passengers paid is money, and a trip that is over would skip the finish
+        paid = {"payer_name": "Kim", "amount_cents": 5000, "received_by_user_id": self.sam_id}
+        for more in ({"external": [paid]}, {"end_km": 10000}, {"end_km": 10000, "external": [paid]}):
+            refused = self.call(key, "POST", f"{self.base}/trips", json={**trip, **more})
+            self.assertEqual((refused.status_code, code(refused)), (403, "token_not_allowed"), more)
         away = self.call(key, "POST", f"{self.base}/trips", json=trip)
         self.assertEqual(away.status_code, 201, away.text)
         running = self.call(key, "GET", f"{self.base}/drive").json()["cars"][0]["open_trip"]

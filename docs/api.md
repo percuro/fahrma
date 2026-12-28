@@ -85,7 +85,7 @@ A wrong secret uses the code up. Scopes this version does not know are left out,
 
 ## Stability
 
-`GET /health`, `GET …/today` and `GET …/days` are stable: fields are only added, never removed or changed, and a test compares them with the release that introduced them on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it, except for the addresses of **drive** and `DELETE /connect/token`: they are there for vorzimma, which keeps up with them, and may still change.
+`GET /health`, `GET …/today` and `GET …/days` are stable: fields are only added, never removed or changed, and a test compares them with the release that introduced them on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it, except for the addresses of **drive** and `DELETE /connect/token`: they are there for vorzimma, which keeps up with them, and may still change. With a key, `POST …/trips` only begins a trip: with an `end_km` or with payments from passengers (`external`) it answers 403 `token_not_allowed`.
 
 ## Errors
 
