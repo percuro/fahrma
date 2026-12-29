@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, request as newRequest, test, type Page } from '@playwright/test';
-import { axeViolations, createGroupWithCar, today } from './helpers';
+import { axeViolations, createGroupWithCar, today, tomorrow } from './helpers';
 
 // VORZIMMA_URL of the E2E instance (local.sh); nothing answers there, the browser only goes there
 const HOME = 'https://home.example.org';
@@ -48,9 +48,11 @@ test('the overview is connected once and may then reserve the car', async ({ pag
   const base = `/api/v1/groups/${group.id}`;
   const drive = (await (await server.get(`${base}/drive`, { headers })).json()) as { today: string; cars: { id: number; last_km: number }[] };
   expect(drive).toMatchObject({ today: await today(request), cars: [{ id: car.id, last_km: 10000 }] });
+  // Tomorrow: late in the evening a reservation of today is over already
+  const day = tomorrow(drive.today);
   const reservation = await server.post(`${base}/reservations`, {
     headers,
-    data: { car_id: car.id, user_id: me, starts_at: `${drive.today}T20:00`, ends_at: `${drive.today}T23:00`, note: 'Kino' },
+    data: { car_id: car.id, user_id: me, starts_at: `${day}T20:00`, ends_at: `${day}T23:00`, note: 'Kino' },
   });
   expect(reservation.status(), await reservation.text()).toBe(201);
   const { id } = (await reservation.json()) as { id: number };
