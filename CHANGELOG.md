@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-rc.1 – unreleased
+## 1.0.0-rc.1 – 2026-12-29
 
 - **One invitation for all apps:** an admin of a group who connects vorzimma can let it invite others into this group. Whoever gets an invitation in vorzimma then comes to a single page here: it says which group it is and what vorzimma may do, makes the account and connects, in one go. Before, that was a link of its own, an account and connecting, one after the other. See [docs/api.md](docs/api.md#inviting-somebody-from-there).
 - **An invitation with an account that is there:** opened with the login provider, a link into a group no longer says that this login already belongs to an account; it joins with that account.

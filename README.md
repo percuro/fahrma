@@ -4,7 +4,7 @@
 
 Shared cars run on trust. fahrma is a small, self-hosted cost tracker for cars shared by family, neighbours or friends. Log a trip in seconds on your phone, add the fuel receipt, and see who owes whom – to the cent, and traceable down to every single trip. No rental platform, no commission, no spreadsheet at the end of the month.
 
-> Status: 0.12 beta – a security log of logins and account changes, updates tested from 0.3.0, signed images; before that, login through your own OpenID Connect provider, photos of receipts, and everything to host it for others. Ready to self-host for your family or club; see [hosting for others](docs/hosting-for-others.md) if you run it for people you do not know.
+> Status: **1.0.0-rc.1**, the last trial before 1.0.0, in the author's household. Everything on this page works and is tested. What other apps build on, the settings, the export and the data volume stay compatible until 2.0; see [Stability](docs/api.md#stability). Ready to self-host for your family or club; see [hosting for others](docs/hosting-for-others.md) if you run it for people you do not know.
 
 ## Features
 
@@ -63,7 +63,8 @@ Then point a TLS reverse proxy at `127.0.0.1:8000` and open `https://cars.exampl
 - ~~**0.12** beta hardening: security log, tested updates, signed images, accessibility~~ ✓
 - ~~**0.13** opened from other apps, logged in~~ ✓
 - ~~**0.14** keys for other apps~~ ✓
-- **1.0** stable API and configuration
+- **1.0** stable API, settings and export; the group's link, dates for each car, a settlement in sentences
+- **later** fuel prices, and what a group misses once it has lived with this
 
 ## Sibling projects
 
