@@ -27,7 +27,7 @@ Automatically, for every change (see [Development](development.md)):
   - the instance administration with its sheets, the expense, reservation and import forms, a form showing an error, the confirmation dialog, the receipt photos, the pages without an account (registration, forgotten password, an invalid invitation link) and the English interface (`e2e/tests/accessibility.spec.ts`).
 - The same tests check that no page scrolls sideways at 320 px and that after a change of page the focus is at the content and the page is announced.
 
-Automated tests find only part of all problems. Checks by hand with screen readers (VoiceOver on iPhone and macOS, NVDA on Windows) are planned before 1.0.
+Automated tests find only part of all problems. No check by hand with a screen reader is on record yet (VoiceOver on iPhone and macOS, NVDA on Windows); reports from their users are welcome.
 
 ## Known limits
 

@@ -79,7 +79,8 @@ test('starting a trip shows who has the car reserved right now', async ({ page, 
   expect(response.status(), await response.text()).toBe(201);
 
   await page.goto(`/g/${group.id}`);
-  await expect(page.getByRole('region', { name: 'Das Auto jetzt' }).getByText(/^Für Nachbar reserviert bis \d+:\d\d$/)).toBeVisible();
+  // In the last hour of the day the end is tomorrow, and the day stands before the time
+  await expect(page.getByRole('region', { name: 'Das Auto jetzt' }).getByText(/^Für Nachbar reserviert bis (\S+, \S+, )?\d+:\d\d$/)).toBeVisible();
   await page.goto(`/g/${group.id}/trip/new`);
   await expect(page.getByRole('status').filter({ hasText: 'gerade für Nachbar reserviert' })).toBeVisible();
 });
