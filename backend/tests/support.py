@@ -57,6 +57,8 @@ TEST_ENV = {
     "MAX_RECEIPT_KB": "",
     "PLANS_FILE": "",
     "BILLING_URL": "",
+    "SECRETS_KEY": "dGVzdC1rZXktb2YtMzItYnl0ZXMtZm9yLWZlcm5ldCE=",
+    "SECRETS_KEY_FILE": "",
     "OPERATOR_TOKEN": "",
     "OPERATOR_TOKEN_FILE": "",
     # OIDC off, passwords on, unless a test sets them (tests/test_oidc_flows.py)

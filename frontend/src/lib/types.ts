@@ -93,6 +93,29 @@ export interface Car {
   archived: boolean;
   last_km: number;
   open_trip_id: number | null;
+  /** Inspection, service, insurance; since 1.0, missing in data a device kept from an older version */
+  dates?: CarDate[];
+}
+
+export type DateKind = 'inspection' | 'service' | 'tires' | 'insurance' | 'vignette' | 'other';
+
+/** By a day, by a number of kilometres, or both: then whichever comes first. */
+export interface CarDateWrite {
+  kind: DateKind;
+  label: string | null;
+  due_on: string | null;
+  due_km: number | null;
+  repeat_months: number | null;
+  repeat_km: number | null;
+}
+
+export interface CarDate extends CarDateWrite {
+  id: number;
+  car_id: number;
+  /** Until it is due; negative: over */
+  days_left: number | null;
+  km_left: number | null;
+  state: 'ok' | 'soon' | 'due';
 }
 
 export interface Share {
@@ -225,6 +248,38 @@ export interface Transfer {
   amount_cents: number;
   paid_at: string | null;
   settlement_id: number | null;
+  /** Mine to pay, and the other person says how (since 1.0) */
+  payout?: boolean;
+}
+
+/** How somebody wants to be paid back; only the person and whoever owes them after a settlement sees it. */
+export interface Payout {
+  iban: string | null;
+  holder: string | null;
+  paypal: string | null;
+  updated_at: string | null;
+  /** Stored, but the server cannot read it any more: enter it again */
+  unreadable: boolean;
+}
+
+/** How to pay one transfer of a settlement that is mine to pay */
+export interface PayTo {
+  amount_cents: number;
+  currency: string;
+  iban: string | null;
+  holder: string | null;
+  reference: string;
+  girocode: { size: number; path: string } | null;
+  paypal_url: string | null;
+  updated_at: string;
+}
+
+/** The link everybody can join with; all null when there is none */
+export interface GroupLink {
+  url: string | null;
+  expires_at: string | null;
+  uses: number | null;
+  max_uses: number;
 }
 
 export interface Balance {
@@ -384,11 +439,21 @@ export interface RegistrationPending {
 
 export type InvitationKind = 'group' | 'signup' | 'password_reset' | 'verify_email' | 'registration';
 
+/** Somebody without an account in the group: whoever joins can say that this is them */
+export interface Place {
+  user_id: number;
+  name: string;
+}
+
 export interface InvitationInfo {
   kind: InvitationKind;
   group_name: string | null;
+  /** Whoever asks is in this group already */
+  group_id?: number | null;
   /** Personal group link: the member without an account whose place it takes over */
   member_name: string | null;
+  /** Any other group link: the members without an account, one of whom this may be */
+  places?: Place[];
   username: string | null;
   /** verify_email, registration: the address being confirmed */
   email: string | null;
@@ -455,6 +520,10 @@ export interface NotifySettings {
   reservation_changes: boolean;
   open_trip: boolean;
   settlements: boolean;
+  /** Somebody else entered something (since 1.0) */
+  entries: boolean;
+  /** Inspection, service … of a car come near (since 1.0) */
+  car_due: boolean;
 }
 
 export interface NotificationsState {

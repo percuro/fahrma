@@ -1,27 +1,27 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { errorText } from '../lib/api';
 import { parseKm, parseMoney, parseQuantity } from '../lib/format';
 import { defaultCarId, energyKind } from '../lib/cars';
 import type { Car, Fuel, FuelWrite, Group, Trip } from '../lib/types';
-import { findDraft, type Draft } from '../lib/outbox';
+import type { Draft } from '../lib/outbox';
 import { todayIn } from '../lib/dates';
-import { useEntrySave, useSaveMessage, type PendingPhoto } from '../hooks/useDrafts';
+import { useEntrySave, useOpenedDraft, useSaveMessage, type PendingPhoto } from '../hooks/useDrafts';
 import { DiscardDraftButton, DraftNotice } from '../components/DraftNotice';
-import { useCars, useFuelEntry, useGroup, useGroupId, useGroupMutation, useTrips } from '../hooks/useGroupData';
+import { useCars, useFuelEntry, useGroup, useGroupId, useGroupMutation, useMemberNames, useTrips } from '../hooks/useGroupData';
 import { useSession } from '../hooks/useSession';
 import { useFormat } from '../hooks/useFormat';
 import { useT } from '../i18n';
 import { CarSelect } from '../components/CarSelect';
 import { MemberSelect } from '../components/MemberSelect';
+import { MoreFields } from '../components/MoreFields';
 import { useFeedback } from '../components/feedback-context';
 import { queryState } from '../components/queryState';
 import { ReceiptSection } from '../components/ReceiptSection';
 
 export function FuelFormPage() {
   const { fuelId } = useParams();
-  const [params] = useSearchParams();
-  const draft = findDraft(params.get('draft')) as Draft<'fuel'> | undefined;
+  const { draft, key } = useOpenedDraft<'fuel'>();
   const id = draft ? null : fuelId ? Number(fuelId) : null;
   const group = useGroup();
   const cars = useCars();
@@ -31,7 +31,7 @@ export function FuelFormPage() {
   const state = queryState(queries, !!(group.data && cars.data && (id ? entry.data : trips.data)));
   if (state) return state;
   return (
-    <FuelForm key={draft?.id ?? fuelId ?? 'new'} group={group.data!} cars={cars.data!} entry={entry.data}
+    <FuelForm key={key ?? fuelId ?? 'new'} group={group.data!} cars={cars.data!} entry={entry.data}
       recentTrips={trips.data} draft={draft} />
   );
 }
@@ -45,11 +45,16 @@ function FuelForm({ group, cars, entry, recentTrips, draft }: {
   const me = useSession();
   const gid = useGroupId();
   const navigate = useNavigate();
+  const name = useMemberNames();
   const initial: FuelWrite | undefined = draft?.body ?? entry;
   const entityId = draft ? draft.entityId : (entry?.id ?? null);
   const editing = entityId !== null;
-  const [carId, setCarId] = useState<number | null>(initial?.car_id ?? defaultCarId(cars, recentTrips, me.id));
-  const [date, setDate] = useState(initial?.date ?? todayIn(group.effective_timezone, group.today));
+  // Car and day follow what is known until somebody chooses: at first that may be the state of the last visit
+  const today = todayIn(group.effective_timezone, group.today);
+  const [chosenCar, setCarId] = useState<number | null>(initial?.car_id ?? null);
+  const carId = chosenCar ?? defaultCarId(cars, recentTrips, me.id);
+  const [chosenDate, setDate] = useState(initial?.date ?? null);
+  const date = chosenDate ?? today;
   const [amount, setAmount] = useState(f.moneyInput(initial?.amount_cents));
   const [quantity, setQuantity] = useState(f.quantityInput(initial?.quantity_milli));
   const [odometer, setOdometer] = useState(initial?.odometer_km != null ? String(initial.odometer_km) : '');
@@ -66,6 +71,7 @@ function FuelForm({ group, cars, entry, recentTrips, draft }: {
 
   const [photos, setPhotos] = useState<PendingPhoto[]>([]);
   const save = useEntrySave('fuel', entityId, draft, photos);
+  const shownReceipts = photos.length + (draft ? 0 : (entry?.receipts?.length ?? 0));
   const saveMessage = useSaveMessage();
   const remove = useGroupMutation<void>('DELETE', () => `/fuel/${entry?.id}`);
 
@@ -136,28 +142,31 @@ function FuelForm({ group, cars, entry, recentTrips, draft }: {
             </label>
           </div>
           {price && <p className="subtle small m-0">{price}</p>}
-          <MemberSelect label={t.common.paidBy} members={group.members} value={paidBy} onChange={setPaidBy} />
-          <div className="grid-2">
+          <label className="field">
+            <span>{t.fuel.odometer} <span className="hint">{t.common.optional}</span></span>
+            <input inputMode="numeric" value={odometer} onChange={(e) => setOdometer(e.target.value)} />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={fullTank} onChange={(e) => setFullTank(e.target.checked)} />
+            {electric ? t.fuel.fullCharge : t.fuel.fullTank}
+          </label>
+        </fieldset>
+        <MoreFields title={t.common.more} open={!!draft || paidBy !== me.id || date !== today || note !== '' || shownReceipts > 0}
+          holds={[paidBy === me.id ? t.holds.paidByYou : t.expense.paidByName(name(paidBy)), date === today ? t.holds.today : f.date(date), t.holds.receipts(shownReceipts)].join(' · ')}>
+          <fieldset disabled={readOnly} className="form plain">
+            <MemberSelect label={t.common.paidBy} members={group.members} value={paidBy} onChange={setPaidBy} />
             <label className="field">
               <span>{t.common.date}</span>
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
             </label>
             <label className="field">
-              <span>{t.fuel.odometer} <span className="hint">{t.common.optional}</span></span>
-              <input inputMode="numeric" value={odometer} onChange={(e) => setOdometer(e.target.value)} />
+              <span>{t.common.note} <span className="hint">{t.common.optional}</span></span>
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
             </label>
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={fullTank} onChange={(e) => setFullTank(e.target.checked)} />
-            {electric ? t.fuel.fullCharge : t.fuel.fullTank}
-          </label>
-          <label className="field">
-            <span>{t.common.note} <span className="hint">{t.common.optional}</span></span>
-            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
-          </label>
-        </fieldset>
-        <ReceiptSection kind="fuel" entryId={draft ? draft.entityId : (entry?.id ?? null)} receipts={draft ? [] : (entry?.receipts ?? [])}
-          draftId={draft?.id} pending={photos} onPendingChange={setPhotos} canDelete={!readOnly} />
+          </fieldset>
+          <ReceiptSection kind="fuel" entryId={draft ? draft.entityId : (entry?.id ?? null)} receipts={draft ? [] : (entry?.receipts ?? [])}
+            draftId={draft?.id} pending={photos} onPendingChange={setPhotos} canDelete={!readOnly} />
+        </MoreFields>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="button-row">
           {!readOnly && <button type="submit" className="button primary" disabled={save.isPending}>{t.common.save}</button>}

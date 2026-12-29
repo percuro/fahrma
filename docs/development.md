@@ -25,7 +25,7 @@ Units: money in integer cents of the group's currency, distances in whole km, fu
 ```bash
 python3.13 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
 cd backend
-export DATABASE_URL=sqlite:///./carshare.db PUBLIC_URL=http://localhost:5173 DEFAULT_TIMEZONE=Europe/Berlin
+export DATABASE_URL=sqlite:///./carshare.db PUBLIC_URL=http://localhost:5173 DEFAULT_TIMEZONE=Europe/Berlin  # a secrets.key is made next to it
 ../.venv/bin/alembic upgrade head
 ../.venv/bin/uvicorn app.web:application --reload --port 8000   # prints a setup token
 ```

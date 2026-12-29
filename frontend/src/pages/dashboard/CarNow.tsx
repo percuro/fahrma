@@ -4,6 +4,7 @@ import type { Car, Reservation, Trip } from '../../lib/types';
 import { errorText } from '../../lib/api';
 import { parseKm } from '../../lib/format';
 import { carNow, isMine, type CarNow as Now } from '../../lib/car-day';
+import { isUnlikely } from '../../lib/unlikely';
 import { useDrafts, useEntrySave } from '../../hooks/useDrafts';
 import { useGroupId, useMemberNames, useReservations, useTrips } from '../../hooks/useGroupData';
 import { useMoment } from '../../hooks/useMoment';
@@ -165,22 +166,23 @@ function Finish({ trip, takeFocus, children }: { trip: Trip; takeFocus: boolean;
   const t = useT();
   const d = t.dashboard;
   const f = useFormat();
-  const { toast } = useFeedback();
+  const { toast, confirm } = useFeedback();
   const [endKm, setEndKm] = useState('');
   const finish = useEntrySave('finish', trip.id);
   const parsed = parseKm(endKm);
   const valid = parsed !== null && parsed >= trip.start_km;
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (valid) {
-      finish.mutate({ end_km: parsed }, {
-        onSuccess: (outcome) => toast(outcome === 'draft' ? t.offline.savedAsDraft : d.tripFinished),
-      });
-    }
+    if (!valid) return;
+    const km = parsed - trip.start_km;
+    if (isUnlikely(km) && !(await confirm(t.trip.unlikely(f.km(km)), { confirmLabel: t.trip.thatIsRight }))) return;
+    finish.mutate({ end_km: parsed }, {
+      onSuccess: (outcome) => toast(outcome === 'draft' ? t.offline.savedAsDraft : d.tripFinished),
+    });
   };
   const errorId = `finish-${trip.id}-error`;
   return (
-    <form className="form" onSubmit={submit}>
+    <form className="form" onSubmit={(event) => void submit(event)}>
       {children}
       <div className="finish-row">
         <label className="field">

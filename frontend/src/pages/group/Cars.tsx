@@ -6,12 +6,22 @@ import { useT } from '../../i18n';
 import { errorText } from '../../lib/api';
 import { parseKm } from '../../lib/format';
 import type { Car, EnergyUnit } from '../../lib/types';
+import { CarDates } from './CarDates';
 
-/** A car as every member sees it. */
-export function CarDetails({ car }: { car: Car }) {
+interface CarDetailsProps {
+  car: Car;
+  /** Admins only */
+  onEdit?: () => void;
+  /** Opens one of the dates, or a new one */
+  onDate: (id?: number) => void;
+}
+
+/** A car as every member sees it, with what it needs next. */
+export function CarDetails({ car, onEdit, onDate }: CarDetailsProps) {
   const { group: g, car: c } = useT();
   const f = useFormat();
   return (
+    <>
     <dl className="particulars">
       {car.plate && <><dt>{c.plate}</dt><dd>{car.plate}</dd></>}
       <dt>{c.energy}</dt>
@@ -22,6 +32,9 @@ export function CarDetails({ car }: { car: Car }) {
       <dd>{f.km(car.start_odometer_km)}</dd>
       {car.archived && <><dt>{g.state}</dt><dd>{g.archived}</dd></>}
     </dl>
+    {!car.archived && <CarDates car={car} onDate={onDate} />}
+    {onEdit && <button type="button" className="button wide" onClick={onEdit}>{c.edit}</button>}
+    </>
   );
 }
 

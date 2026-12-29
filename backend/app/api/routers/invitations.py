@@ -1,4 +1,4 @@
-"""Public: whoever has a link may use it once. The token travels in the body, never in the URL."""
+"""Public: whoever has a link may use it. The token travels in the body, never in the URL."""
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.orm import Session
@@ -16,8 +16,13 @@ router = APIRouter()
 
 
 @router.post("/inspect", response_model=InvitationInfo)
-def inspect_invitation(data: InvitationToken, request: Request, db: Session = Depends(get_db)):
-    return InvitationService(db).inspect(data.token, request)
+def inspect_invitation(
+    data: InvitationToken,
+    request: Request,
+    user: User | None = Depends(optional_user),
+    db: Session = Depends(get_db),
+):
+    return InvitationService(db).inspect(data.token, request, user)
 
 
 @router.post("/accept", response_model=InvitationAccepted)
@@ -29,7 +34,7 @@ def accept_invitation(
     user: User | None = Depends(optional_user),
     db: Session = Depends(get_db),
 ):
-    """Group link: joins with the logged-in account, or creates one. Other links: signup, new password,
+    """Link into a group: joins with the logged-in account, or creates one. Other links: signup, new password,
     confirming an e-mail address, finishing a registration."""
     return InvitationService(db, background).accept(data, request, response, user)
 
@@ -46,6 +51,7 @@ def accept_invitation_with_oidc(
     payload = None
     if kind_of(found) != "password_reset":
         payload = {
+            "member_id": data.member_id,
             "username": service.check_new_username(data.username),
             "display_name": data.display_name,
             "locale": data.locale,

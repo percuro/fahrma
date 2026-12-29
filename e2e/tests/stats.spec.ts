@@ -16,7 +16,7 @@ test('statistics show distance, consumption and costs of a car', async ({ page, 
     expect(response.status()).toBe(201);
   }
 
-  await page.goto(`/g/${group.id}`);
+  await page.goto(`/g/${group.id}/history`);
   await page.getByRole('link', { name: 'Statistik', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Statistik' })).toBeVisible();
   const tiles = page.locator('.stats');

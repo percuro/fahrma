@@ -34,6 +34,10 @@ A group's balances depend on every trip and payment of every member. Deleting an
 
 Not everyone in a shared car wants an app: a grandmother, a teenager, a neighbour who drives twice a year. A group admin can add such a person by name; the others record their trips and payments, and the calculation treats them like any member. If the person wants to join later, a personal link lets them take over the place: a new account simply becomes that member, an existing account takes over every booking in that group, including the frozen settlements. Placeholders cannot log in, never count as the group's admin, and disappear with their group.
 
+## One link for the chat
+
+A household or a group of neighbours already talks somewhere, so a group has one link that goes there. Whoever opens it sees the names that are in the group without an account and says "that is me" or "I am new". Everybody who opens it can take any such place, which is why a place can only be taken while nobody has it, and the link can be withdrawn at any time; it ends after 7 days or 50 people, and by itself when somebody is removed, because that person knows it. The link has to be shown again on another day, so it is the one link stored so that the server can read it: encrypted, with the same key as the payment details. The link for one person stays, for whoever wants to be sure who gets it.
+
 ## Moving between instances
 
 A group is not tied to the server it started on. The complete JSON export (`fahrma-group/1`) contains every row of the group; importing it on another instance renumbers everything – IDs in frozen settlement snapshots included – so the numbers stay exactly as they were. The file is checked strictly before anything is stored: every reference must point into the file, so an import can never touch another group. Whoever imports picks themselves among the members; everyone else becomes a person without an account until they use a personal link. This is what makes moving from self-hosting to a hosted service (and back) a matter of two clicks.
@@ -41,6 +45,18 @@ A group is not tied to the server it started on. The complete JSON export (`fahr
 ## E-mail is optional
 
 Every link works without e-mail: an admin copies it and passes it on. With a mail server configured, the same links can go by mail, people confirm an address and get a new password themselves. Mails are plain text, sent after the response, and requests that start from an address answer the same whether it exists or not. An address only counts once its confirmation link was used, so a typo never locks anyone out or sends their reset links to a stranger.
+
+## Paying is left to the bank
+
+A settlement ends with sentences: "You pay Sam 42.50 €". fahrma moves no money, but it can spare people asking for the IBAN. Whoever wants to be paid enters an IBAN or a PayPal.me name in the profile, confirmed with the password, since a stranger's IBAN there would be worth money. The details are stored encrypted and shown to one person only: whoever has an open transfer to pay, with the amount, the day of the last change and a code for the banking app. They are not in the group's export, its history, the log or the data kept on the device. The app does not find out whether money arrived, so it says that somebody has to tick it off, and a reminder is a message that a person sends on, not one the app sends.
+
+## What the car needs
+
+Inspection, service, tyres: due on a day, at a reading of the odometer, or whichever comes first. The app sees the odometer with every trip, so it can say so in time, on the overview and with a notification, from 30 days or 1,000 km before. Every member may enter and tick off such a date, like a trip; the history shows who did. Ticking it off moves it on from that day and reading, not from the day it was due, as garages do.
+
+## One question per page
+
+The overview answers whether the car is free, and offers what people come for: a trip, fuel, an expense. Everything else is a line, and a line with nothing to say is not there. Forms ask first for what every entry needs; date, who paid, photo and note are below under *More*, with a line that says what holds there, and open by themselves when something differs from the usual. A trip that starts later than the last one ended asks who drove in between, there and then, because a week later nobody knows.
 
 ## Links that do not leak
 
@@ -90,7 +106,7 @@ A photo is evidence, not an amount, so it can still be added to a settled entry;
 
 ## Keys for other apps
 
-A household's start page should know who has the car and where the person stands, without a login of its own in fahrma. A key opens exactly one address, the day of one group, and nothing else: every route a key may reach is listed, a new route stays closed until it is added, and a test tries every route with a key. The day is read for the person the key belongs to. Reservations and running trips are what every member sees in the app anyway; money is only that person's own balance, because a start page may hang where others read along who are not in the group. Keys cannot write: recording trips stays in the app, where it is clear who did it.
+A household's start page should know who has the car and where the person stands, without a login of its own in fahrma. A key opens exactly one address, the day of one group, and nothing else: every route a key may reach is listed, a new route stays closed until it is added, and a test tries every route with a key. The day is read for the person the key belongs to. Reservations and running trips are what every member sees in the app anyway; money is only that person's own balance, because a start page may hang where others read along who are not in the group. Keys made by hand cannot write. Only a start page that the person connected and that said so on the page before may also reserve a car and begin or finish a trip, always in that person's name; fuel, expenses, settlements and the group stay in the app.
 
 ## Accessibility
 

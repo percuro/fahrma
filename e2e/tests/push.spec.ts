@@ -68,6 +68,6 @@ test('a reservation for someone else reaches their device', async ({ browser, re
   if (await toggle.isVisible()) await expect(toggle).toBeChecked();
   await bea.page.getByRole('button', { name: 'Test senden' }).click();
   await expect.poll(() => pushesTo(device.endpoint).length, { timeout: 10_000 }).toBe(2);
-  expect(pushesTo(device.endpoint)[1].title).toBe('Benachrichtigungen funktionieren');
+  expect(pushesTo(device.endpoint)[1].title).toBe('Mitteilungen funktionieren');
   await bea.context.close();
 });

@@ -16,6 +16,12 @@ interface MoreFieldsProps {
  */
 export function MoreFields({ title, holds, open = false, children }: MoreFieldsProps) {
   const [shown, setShown] = useState(open);
+  const [differs, setDiffers] = useState(open);
+  if (open !== differs) {
+    // It became so after the page opened, for example because fresh data came in
+    setDiffers(open);
+    if (open) setShown(true);
+  }
   return (
     <details
       className="more-fields"

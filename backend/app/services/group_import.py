@@ -19,6 +19,7 @@ from app.config import get_plans, is_valid_timezone
 from app.errors import AppError
 from app.models.audit import AuditEntry
 from app.models.car import Car
+from app.models.car_date import CarDate
 from app.models.expense import Expense
 from app.models.fuel import FuelEntry
 from app.models.group import ROLE_ADMIN, Group, Membership
@@ -128,6 +129,13 @@ def _check_references(data: GroupExportFile) -> None:
         if value not in known:
             raise invalid(where)
 
+    _unique_ids(data.car_dates, "car_dates")
+    for i, due in enumerate(data.car_dates):
+        need(due.car_id, cars, f"car_dates[{i}].car_id")
+        if due.due_on is None and due.due_km is None:
+            raise invalid(f"car_dates[{i}].due_on")
+        if due.kind == "other" and not (due.label or "").strip():
+            raise invalid(f"car_dates[{i}].label")
     for i, trip in enumerate(data.trips):
         need(trip.car_id, cars, f"trips[{i}].car_id")
         need(trip.created_by, members, f"trips[{i}].created_by")
@@ -265,6 +273,23 @@ def _create(db: Session, user: User, data: GroupExportFile, member_id: int) -> G
         db.flush()
         cars[row.id] = car.id
 
+    car_dates: dict[int, int] = {}
+    for row in sorted(data.car_dates, key=lambda d: d.id):
+        due = CarDate(
+            group_id=group.id,
+            car_id=cars[row.car_id],
+            kind=row.kind,
+            label=row.label,
+            due_on=row.due_on,
+            due_km=row.due_km,
+            repeat_months=row.repeat_months if row.due_on else None,
+            repeat_km=row.repeat_km if row.due_km is not None else None,
+        )
+        _created_at(due, row.created_at)
+        db.add(due)
+        db.flush()
+        car_dates[row.id] = due.id
+
     # Settlements before the entries that point to them; the snapshot follows once trips have IDs
     settlements: dict[int, Settlement] = {}
     for row in sorted(data.settlements, key=lambda s: s.id):
@@ -391,6 +416,7 @@ def _create(db: Session, user: User, data: GroupExportFile, member_id: int) -> G
 
     entity_ids = {
         "car": cars,
+        "car_date": car_dates,
         "reservation": reservations,
         "trip": trips,
         "fuel": fuel,

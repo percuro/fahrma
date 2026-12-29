@@ -4,10 +4,12 @@ Only PUBLIC_URL is required in production; everything else has a safe default.
 See docs/configuration.md for the full reference.
 """
 
+import base64
 import json
 import logging
 import os
 import re
+import secrets
 from dataclasses import dataclass
 from email.utils import parseaddr
 from functools import lru_cache
@@ -495,6 +497,63 @@ def get_receipts_dir() -> Path:
     return Path(path).resolve().parent / "receipts"
 
 
+# Made by the server itself unless SECRETS_KEY is set
+SECRETS_KEY_NAME = "secrets.key"
+
+
+def _own_key_path() -> Path:
+    url = get_database_url()
+    prefix = "sqlite:///"
+    path = url[len(prefix) :] if url.startswith(prefix) else ""
+    if not path or path == ":memory:" or path.startswith("file:"):
+        raise ConfigError("Set SECRETS_KEY; create one with: openssl rand -base64 32 | tr '+/' '-_'")
+    return Path(path).resolve().parent / SECRETS_KEY_NAME
+
+
+def _own_key() -> str:
+    """The key in the file next to the database, made once. Whoever gets only a copy of the
+    database cannot read what is sealed in it."""
+    path = _own_key_path()
+    try:
+        return path.read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        raise ConfigError(f"{path} cannot be read: {exc}") from exc
+    try:
+        # Fails if another process was faster; then its key counts
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return path.read_text(encoding="ascii").strip()
+    except OSError as exc:
+        raise ConfigError(f"{path} cannot be written ({exc}); set SECRETS_KEY instead") from exc
+    key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    with os.fdopen(descriptor, "w", encoding="ascii") as file:
+        file.write(key + "\n")
+    return key
+
+
+def get_secrets_key() -> bytes:
+    """Encrypts payment details and the group link (app.services.secret_box): SECRETS_KEY,
+    SECRETS_KEY_FILE, or a file the server makes itself next to the database."""
+    value = os.getenv("SECRETS_KEY", "").strip()
+    key_file = os.getenv("SECRETS_KEY_FILE", "").strip()
+    if key_file:
+        try:
+            value = Path(key_file).read_text(encoding="utf-8").strip()
+        except OSError as exc:
+            raise ConfigError(f"SECRETS_KEY_FILE cannot be read: {exc}") from exc
+    value = value or _own_key()
+    hint = "create one with: openssl rand -base64 32 | tr '+/' '-_'"
+    try:
+        key = base64.urlsafe_b64decode(value.encode("ascii"))
+    except (ValueError, UnicodeEncodeError) as exc:
+        raise ConfigError(f"SECRETS_KEY is not url-safe base64; {hint}") from exc
+    if len(key) != 32:
+        raise ConfigError(f"SECRETS_KEY must be 32 bytes; {hint}")
+    return value.encode("ascii")
+
+
 DEFAULT_MAX_RECEIPT_BYTES = 3 * 1024 * 1024
 
 
@@ -661,6 +720,7 @@ def validate() -> None:
     if receipts_enabled():
         get_receipts_dir()
         get_max_receipt_bytes()
+    get_secrets_key()
     get_mail_settings()
     get_push_settings()
     _validate_oidc()

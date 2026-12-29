@@ -1,10 +1,12 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response, status
 
-from app.api.dependencies.clock import get_group_today
+from app.api.dependencies.clock import Clock, get_clock, get_group_today
 from app.api.dependencies.group import require_member
 from app.errors import AppError
+from app.models.expense import Expense
+from app.models.fuel import FuelEntry
 from app.models.trip import Trip
 from app.schemas.entries import (
     ExpenseRead,
@@ -15,7 +17,7 @@ from app.schemas.entries import (
     TripRead,
     TripWrite,
 )
-from app.services import balance_service, entry_service, idempotency
+from app.services import balance_service, entry_service, idempotency, notification_service
 from app.services.access import GroupContext
 from app.services.idempotency import idempotency_key
 
@@ -32,6 +34,26 @@ def _replayed(ctx: GroupContext, key: str | None, kind: str, loader, response: R
     response.status_code = status.HTTP_200_OK
     response.headers["Idempotent-Replayed"] = "true"
     return idempotency.load(ctx, earlier, loader)
+
+
+class Notifier:
+    """Tells the people an entry counts for, after the response. Not for a repeated request."""
+
+    def __init__(
+        self,
+        background: BackgroundTasks,
+        response: Response,
+        ctx: GroupContext = Depends(require_member),
+        clock: Clock = Depends(get_clock),
+    ):
+        self.background, self.response, self.ctx, self.clock = background, response, ctx, clock
+
+    def tell(self, entry: Trip | FuelEntry | Expense, action: str) -> None:
+        """Before the entry is deleted, after it is saved."""
+        if "Idempotent-Replayed" in self.response.headers:
+            return
+        items = notification_service.entry_items(self.ctx, entry, action, self.clock.now())
+        notification_service.deliver_later(self.background, self.ctx.db, items)
 
 
 def _only_sets_off(request: Request, data: TripWrite) -> None:
@@ -94,17 +116,25 @@ def create_trip(
     ctx: GroupContext = Depends(require_member),
     today: date = Depends(get_group_today),
     key: str | None = Depends(idempotency_key),
+    notifier: Notifier = Depends(),
 ):
     _only_sets_off(request, data)
     trip = _replayed(ctx, key, "trip", entry_service.get_trip, response) or entry_service.create_trip(ctx, data, key)
+    notifier.tell(trip, "create")
     return _trip_reads(ctx, [trip], today)[0]
 
 
 @trips_router.put("/{trip_id}", response_model=TripRead)
 def update_trip(
-    trip_id: int, data: TripWrite, ctx: GroupContext = Depends(require_member), today: date = Depends(get_group_today)
+    trip_id: int,
+    data: TripWrite,
+    ctx: GroupContext = Depends(require_member),
+    today: date = Depends(get_group_today),
+    notifier: Notifier = Depends(),
 ):
-    return _trip_reads(ctx, [entry_service.update_trip(ctx, trip_id, data)], today)[0]
+    trip = entry_service.update_trip(ctx, trip_id, data)
+    notifier.tell(trip, "update")
+    return _trip_reads(ctx, [trip], today)[0]
 
 
 @trips_router.post("/{trip_id}/finish", response_model=TripRead)
@@ -115,15 +145,20 @@ def finish_trip(
     ctx: GroupContext = Depends(require_member),
     today: date = Depends(get_group_today),
     key: str | None = Depends(idempotency_key),
+    notifier: Notifier = Depends(),
 ):
     trip = _replayed(ctx, key, "finish", entry_service.get_trip, response) or entry_service.finish_trip(
         ctx, trip_id, data.end_km, key
     )
+    notifier.tell(trip, "create")
     return _trip_reads(ctx, [trip], today)[0]
 
 
 @trips_router.delete("/{trip_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_trip(trip_id: int, ctx: GroupContext = Depends(require_member)):
+def delete_trip(trip_id: int, ctx: GroupContext = Depends(require_member), notifier: Notifier = Depends()):
+    trip = entry_service.get_trip(ctx, trip_id)
+    # The tasks run only if the deletion goes through: an error answers without them
+    notifier.tell(trip, "delete")
     entry_service.delete_trip(ctx, trip_id)
 
 
@@ -147,18 +182,28 @@ def create_fuel(
     response: Response,
     ctx: GroupContext = Depends(require_member),
     key: str | None = Depends(idempotency_key),
+    notifier: Notifier = Depends(),
 ):
     entry = _replayed(ctx, key, "fuel", entry_service.get_fuel, response) or entry_service.create_fuel(ctx, data, key)
+    notifier.tell(entry, "create")
     return _fuel_read(entry)
 
 
 @fuel_router.put("/{fuel_id}", response_model=FuelRead)
-def update_fuel(fuel_id: int, data: FuelWrite, ctx: GroupContext = Depends(require_member)):
-    return _fuel_read(entry_service.update_fuel(ctx, fuel_id, data))
+def update_fuel(
+    fuel_id: int,
+    data: FuelWrite,
+    ctx: GroupContext = Depends(require_member),
+    notifier: Notifier = Depends(),
+):
+    entry = entry_service.update_fuel(ctx, fuel_id, data)
+    notifier.tell(entry, "update")
+    return _fuel_read(entry)
 
 
 @fuel_router.delete("/{fuel_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_fuel(fuel_id: int, ctx: GroupContext = Depends(require_member)):
+def delete_fuel(fuel_id: int, ctx: GroupContext = Depends(require_member), notifier: Notifier = Depends()):
+    notifier.tell(entry_service.get_fuel(ctx, fuel_id), "delete")
     entry_service.delete_fuel(ctx, fuel_id)
 
 
@@ -182,18 +227,28 @@ def create_expense(
     response: Response,
     ctx: GroupContext = Depends(require_member),
     key: str | None = Depends(idempotency_key),
+    notifier: Notifier = Depends(),
 ):
     entry = _replayed(ctx, key, "expense", entry_service.get_expense, response) or entry_service.create_expense(
         ctx, data, key
     )
+    notifier.tell(entry, "create")
     return _expense_read(entry)
 
 
 @expenses_router.put("/{expense_id}", response_model=ExpenseRead)
-def update_expense(expense_id: int, data: ExpenseWrite, ctx: GroupContext = Depends(require_member)):
-    return _expense_read(entry_service.update_expense(ctx, expense_id, data))
+def update_expense(
+    expense_id: int,
+    data: ExpenseWrite,
+    ctx: GroupContext = Depends(require_member),
+    notifier: Notifier = Depends(),
+):
+    entry = entry_service.update_expense(ctx, expense_id, data)
+    notifier.tell(entry, "update")
+    return _expense_read(entry)
 
 
 @expenses_router.delete("/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_expense(expense_id: int, ctx: GroupContext = Depends(require_member)):
+def delete_expense(expense_id: int, ctx: GroupContext = Depends(require_member), notifier: Notifier = Depends()):
+    notifier.tell(entry_service.get_expense(ctx, expense_id), "delete")
     entry_service.delete_expense(ctx, expense_id)

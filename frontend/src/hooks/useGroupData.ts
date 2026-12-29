@@ -10,6 +10,7 @@ import type {
   Expense,
   Fuel,
   Group,
+  GroupLink,
   Reservation,
   Settlement,
   SettlementBrief,
@@ -27,7 +28,7 @@ export const isValidGroupId = (gid: number) => Number.isInteger(gid) && gid > 0;
 
 export const groupKey = (gid: number) => ['group', gid] as const;
 
-function useGroupQuery<T>(path: string, enabled = true) {
+export function useGroupQuery<T>(path: string, enabled = true) {
   const gid = useGroupId();
   return useQuery({
     queryKey: [...groupKey(gid), path],
@@ -53,6 +54,7 @@ export function useMonthTrips(today: string): { trips: Trip[] | undefined; compl
 export const useFuel = () => useGroupQuery<Fuel[]>('/fuel');
 export const useExpenses = () => useGroupQuery<Expense[]>('/expenses');
 export const useOpenTransfers = () => useGroupQuery<Transfer[]>('/transfers/open');
+export const useGroupLink = () => useGroupQuery<GroupLink>('/link');
 export const useSettlements = () => useGroupQuery<SettlementBrief[]>('/settlements');
 export const useAudit = () => useGroupQuery<AuditEntry[]>('/audit');
 export const useSettlement = (id: number) => useGroupQuery<Settlement>(`/settlements/${id}`);

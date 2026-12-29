@@ -5,6 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 from app.api.dependencies.clock import Clock, get_clock, get_group_today
 from app.api.dependencies.group import require_member
 from app.config import APP_SLUG
+from app.schemas.payout import PayToRead
 from app.schemas.settlement import (
     BalanceRead,
     SettlementBrief,
@@ -12,7 +13,7 @@ from app.schemas.settlement import (
     SettlementRead,
     TransferRead,
 )
-from app.services import balance_service, export_service, notification_service
+from app.services import balance_service, export_service, notification_service, payout_service
 from app.services.access import GroupContext
 
 router = APIRouter()
@@ -30,6 +31,13 @@ def balance(
 @router.get("/transfers/open", response_model=list[TransferRead])
 def open_transfers(ctx: GroupContext = Depends(require_member)):
     return balance_service.open_transfers(ctx)
+
+
+@router.get("/transfers/{transfer_id}/payout", response_model=PayToRead)
+def show_payout(transfer_id: int, response: Response, ctx: GroupContext = Depends(require_member)):
+    """How to pay a transfer that is mine to pay: IBAN, QR code for the banking app, PayPal link."""
+    response.headers["Cache-Control"] = "no-store"
+    return payout_service.pay_to(ctx, transfer_id)
 
 
 @router.post("/transfers/{transfer_id}/paid", response_model=TransferRead)

@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -8,6 +8,9 @@ from app.models.user import User
 
 ROLE_ADMIN = "admin"
 ROLE_MEMBER = "member"
+
+# How many people can join with the link for everybody
+GROUP_LINK_USES = 50
 
 
 class Group(Base):
@@ -63,6 +66,27 @@ class Invite(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     used_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+    group: Mapped[Group] = relationship()
+
+
+class GroupLink(Base):
+    """The one link into a group that everybody can use, until it expires or an admin withdraws it."""
+
+    __tablename__ = "group_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    # The token itself, encrypted (secret_box), so that the admins can show the link again
+    token_sealed: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    # How many people joined with it; there is an end to that (GROUP_LINK_USES)
+    uses: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
     group: Mapped[Group] = relationship()

@@ -56,12 +56,23 @@ class InvitationToken(BaseModel):
     token: str = Field(min_length=1, max_length=200)
 
 
+class Place(BaseModel):
+    """Somebody without an account in the group: whoever joins can say that this is them."""
+
+    user_id: int
+    name: str
+
+
 class InvitationInfo(BaseModel):
     kind: KindLiteral
     # group: the group the link leads to
     group_name: str | None = None
+    # group: whoever asks is in it already
+    group_id: int | None = None
     # group, personal link: the member without an account whose place the link takes over
     member_name: str | None = None
+    # group, any other link: the places to choose from
+    places: list[Place] = []
     # password_reset, registration: the account
     username: str | None = None
     # verify_email, registration: the address being confirmed
@@ -71,6 +82,8 @@ class InvitationInfo(BaseModel):
 
 class InvitationAccept(BaseModel):
     token: str = Field(min_length=1, max_length=200)
+    # Link into a group: the place to take over (InvitationInfo.places); none = join as somebody new
+    member_id: int | None = None
     # New account (signup, or a group invitation without being logged in)
     username: str | None = Field(default=None, max_length=80)
     display_name: str | None = Field(default=None, max_length=80)

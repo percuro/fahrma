@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError, errorText, isNetworkError } from '../lib/api';
 import { assignDraftPhotos, queuePhotos, syncPhotos } from '../lib/photo-outbox';
 import { uploadReceipt, type ReceiptKind } from '../lib/receipts';
 import {
   allDrafts,
+  findDraft,
   newDraftId,
   putDraft,
   removeDraft,
@@ -29,6 +31,22 @@ export function useDrafts(groupId?: number): Draft[] {
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [list, me.id, groupId],
   );
+}
+
+/**
+ * The draft the address names (?draft=…), held as it was when the form opened: once it is saved it is gone from
+ * this device, and the form has still to say so. The key belongs to the form: another draft is another form.
+ */
+export function useOpenedDraft<K extends DraftKind>(): { draft: Draft<K> | undefined; key: string | null } {
+  const [params] = useSearchParams();
+  const key = params.get('draft');
+  const [held, setHeld] = useState(() => ({ key, draft: findDraft(key) }));
+  let current = held;
+  if (held.key !== key) {
+    current = { key, draft: findDraft(key) };
+    setHeld(current);
+  }
+  return { draft: current.draft as Draft<K> | undefined, key };
 }
 
 /** navigator.onLine: false means certainly offline; true only means "maybe". */

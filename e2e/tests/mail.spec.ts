@@ -6,6 +6,7 @@ import {
   createGroupWithCar,
   joinByInvite,
   nextMail,
+  openMore,
   openSetting,
   uniqueEmail,
 } from './helpers';
@@ -55,6 +56,7 @@ test('invite into a group by e-mail', async ({ browser, page, request }) => {
   const email = uniqueEmail();
   await page.goto(`/g/${group.id}/group`);
   const invite = await openSetting(page, /^Jemanden einladen/);
+  await openMore(invite);
   await invite.getByLabel('Auch per E-Mail schicken an (optional)').fill(email);
   await invite.getByRole('button', { name: 'Einladungslink erstellen' }).click();
   await expect(invite.getByText(`An ${email} geschickt,`)).toBeVisible();

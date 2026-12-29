@@ -17,6 +17,10 @@ class NotifySettings(BaseModel):
     open_trip: bool = True
     # A new settlement in one of my groups
     settlements: bool = True
+    # Someone else entered, changed or deleted a trip, fuel or an expense that counts for me
+    entries: bool = True
+    # Inspection, service or another date of a car is coming up, and once more when it is due
+    car_due: bool = True
 
 
 class NotificationsRead(BaseModel):

@@ -105,3 +105,19 @@ test('light or dark is chosen in the profile and stays on this device', async ({
   await choice.getByRole('radio', { name: 'Wie das Gerät' }).click();
   expect(await background()).toBe(light);
 });
+
+// E2E_SHOTS=<folder>: pictures of every page, to look at by hand
+for (const [name, width, colorScheme] of [['phone-light', 390, 'light'], ['phone-dark', 390, 'dark'], ['wide-light', 1100, 'light']] as const) {
+  test(`pictures of every page, ${name}`, async ({ page }) => {
+    const folder = process.env.E2E_SHOTS;
+    test.skip(!folder, 'E2E_SHOTS is not set');
+    test.setTimeout(90_000);
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 900 });
+    for (const [index, path] of (await pagesOf(page)).entries()) {
+      await open(page, path);
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${folder}/${String(index).padStart(2, '0')}-${name}.png`, fullPage: true });
+    }
+  });
+}

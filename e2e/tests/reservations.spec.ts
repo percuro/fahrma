@@ -79,8 +79,7 @@ test('starting a trip shows who has the car reserved right now', async ({ page, 
   expect(response.status(), await response.text()).toBe(201);
 
   await page.goto(`/g/${group.id}`);
-  const upcoming = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Reservierungen' }) });
-  await expect(upcoming.getByRole('link', { name: /Nachbar.*jetzt/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Das Auto jetzt' }).getByText(/^Für Nachbar reserviert bis \d+:\d\d$/)).toBeVisible();
   await page.goto(`/g/${group.id}/trip/new`);
   await expect(page.getByRole('status').filter({ hasText: 'gerade für Nachbar reserviert' })).toBeVisible();
 });

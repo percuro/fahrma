@@ -3,18 +3,22 @@ import { useCars, useExpenses, useFuel, useGroupId, useMemberNames, useTrips } f
 import { useFormat } from '../hooks/useFormat';
 import { useT } from '../i18n';
 import { queryState } from '../components/queryState';
-import { TripRow } from './DashboardPage';
-import { ReceiptIcon } from '../components/Icons';
+import { TripRow } from '../components/TripRow';
+import { ChartIcon, ReceiptIcon } from '../components/Icons';
 import { Tabs } from '../components/Tabs';
 
 const TABS = ['trips', 'fuel', 'expenses'] as const;
 
 export function HistoryPage() {
   const t = useT();
+  const gid = useGroupId();
   const labels = { trips: t.history.trips, fuel: t.history.fuel, expenses: t.history.expenses };
   return (
     <>
-      <h1>{t.history.title}</h1>
+      <div className="title-row">
+        <h1>{t.history.title}</h1>
+        <Link className="button small" to={`/g/${gid}/stats`}><ChartIcon />{t.stats.link}</Link>
+      </div>
       <Tabs id="history" tabs={TABS} labels={labels} label={t.history.tabs}>
         {(tab) => (
           <>

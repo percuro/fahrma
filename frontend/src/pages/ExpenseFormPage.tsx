@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { errorText } from '../lib/api';
 import { parseMoney } from '../lib/format';
 import type { Allocation, Car, Expense, ExpenseWrite, Group, Trip } from '../lib/types';
-import { findDraft, type Draft } from '../lib/outbox';
+import type { Draft } from '../lib/outbox';
 import { todayIn } from '../lib/dates';
-import { useEntrySave, useSaveMessage, type PendingPhoto } from '../hooks/useDrafts';
+import { useEntrySave, useOpenedDraft, useSaveMessage, type PendingPhoto } from '../hooks/useDrafts';
 import { DiscardDraftButton, DraftNotice } from '../components/DraftNotice';
 import { useCars, useExpense, useGroup, useGroupId, useGroupMutation, useMemberNames, useTrips } from '../hooks/useGroupData';
 import { useSession } from '../hooks/useSession';
@@ -13,6 +13,7 @@ import { useFormat } from '../hooks/useFormat';
 import { useT } from '../i18n';
 import { CarSelect } from '../components/CarSelect';
 import { MemberSelect } from '../components/MemberSelect';
+import { MoreFields } from '../components/MoreFields';
 import { useFeedback } from '../components/feedback-context';
 import { queryState } from '../components/queryState';
 import { ReceiptSection } from '../components/ReceiptSection';
@@ -29,8 +30,7 @@ const DEFAULT_ALLOCATION: Record<string, Allocation> = {
 
 export function ExpenseFormPage() {
   const { expenseId } = useParams();
-  const [params] = useSearchParams();
-  const draft = findDraft(params.get('draft')) as Draft<'expense'> | undefined;
+  const { draft, key } = useOpenedDraft<'expense'>();
   const id = draft ? null : expenseId ? Number(expenseId) : null;
   const group = useGroup();
   const cars = useCars();
@@ -40,7 +40,7 @@ export function ExpenseFormPage() {
   const state = queryState(queries, !!(group.data && cars.data && trips.data && (!id || entry.data)));
   if (state) return state;
   return (
-    <ExpenseForm key={draft?.id ?? expenseId ?? 'new'} group={group.data!} cars={cars.data!} trips={trips.data!}
+    <ExpenseForm key={key ?? expenseId ?? 'new'} group={group.data!} cars={cars.data!} trips={trips.data!}
       entry={entry.data} draft={draft} />
   );
 }
@@ -61,10 +61,22 @@ function ExpenseForm({ group, cars, trips, entry, draft }: {
   const entityId = draft ? draft.entityId : (entry?.id ?? null);
   const editing = entityId !== null;
   const [category, setCategory] = useState(initial?.category ?? 'other');
-  const [allocation, setAllocation] = useState<Allocation>(initial?.allocation ?? DEFAULT_ALLOCATION.other);
-  const [carId, setCarId] = useState<number | null>(initial ? initial.car_id : activeCars.length === 1 ? activeCars[0].id : null);
-  const [tripId, setTripId] = useState<number | null>(initial?.trip_id ?? null);
-  const [date, setDate] = useState(initial?.date ?? todayIn(group.effective_timezone, group.today));
+  // What follows from the kind, the cars and the trips holds until somebody chooses: at first they may be those of the last visit
+  const today = todayIn(group.effective_timezone, group.today);
+  const finishedTrips = trips.filter((trip) => trip.end_km !== null).slice(0, 40);
+  const ownTrip = finishedTrips.find((trip) => trip.shares.some((s) => s.user_id === me.id));
+  const suggested = (key: string): Allocation => {
+    const usual = DEFAULT_ALLOCATION[key] ?? 'equal';
+    return usual === 'trip' && finishedTrips.length === 0 ? 'equal' : usual;
+  };
+  const [chosenAllocation, setAllocation] = useState<Allocation | null>(initial?.allocation ?? null);
+  const allocation = chosenAllocation ?? suggested(category);
+  const [chosenCar, setCarId] = useState<number | null | undefined>(initial?.car_id);
+  const carId = chosenCar !== undefined ? chosenCar : activeCars.length === 1 ? activeCars[0].id : null;
+  const [chosenTrip, setTripId] = useState<number | null>(initial?.trip_id ?? null);
+  const tripId = chosenTrip ?? ownTrip?.id ?? null;
+  const [chosenDate, setDate] = useState(initial?.date ?? null);
+  const date = chosenDate ?? today;
   const [amount, setAmount] = useState(f.moneyInput(initial?.amount_cents));
   const [description, setDescription] = useState(initial?.description ?? '');
   const [paidBy, setPaidBy] = useState<number | null>(initial?.paid_by_user_id ?? me.id);
@@ -74,14 +86,13 @@ function ExpenseForm({ group, cars, trips, entry, draft }: {
 
   const [photos, setPhotos] = useState<PendingPhoto[]>([]);
   const save = useEntrySave('expense', entityId, draft, photos);
+  const shownReceipts = photos.length + (draft ? 0 : (entry?.receipts?.length ?? 0));
   const saveMessage = useSaveMessage();
   const remove = useGroupMutation<void>('DELETE', () => `/expenses/${entry?.id}`);
 
-  const finishedTrips = trips.filter((trip) => trip.end_km !== null).slice(0, 40);
-
   const chooseCategory = (value: string) => {
     setCategory(value);
-    if (!editing) setAllocation(DEFAULT_ALLOCATION[value] ?? 'equal');
+    if (!editing) setAllocation(null);
   };
 
   const submit = (event: FormEvent) => {
@@ -147,26 +158,7 @@ function ExpenseForm({ group, cars, trips, entry, draft }: {
             <span>{x.description} <span className="hint">{t.common.optional}</span></span>
             <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
           </label>
-          <div className="grid-2">
-            <MemberSelect label={t.common.paidBy} members={group.members} value={paidBy} onChange={setPaidBy} />
-            <label className="field">
-              <span>{t.common.date}</span>
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-            </label>
-          </div>
           {activeCars.length > 1 && <CarSelect cars={cars} value={carId} onChange={setCarId} optional />}
-          <fieldset>
-            <legend>{x.whoBears}</legend>
-            {ALLOCATION_KEYS.map((key) => (
-              <label key={key} className="check radio">
-                <input type="radio" name="allocation" value={key} checked={allocation === key} onChange={() => setAllocation(key)} />
-                <span><strong>{x.allocations[key].label}</strong><br /><span className="subtle small">{x.allocations[key].help}</span></span>
-              </label>
-            ))}
-          </fieldset>
-          {allocation === 'single' && (
-            <MemberSelect label={t.common.person} members={group.members} value={allocatedUser} onChange={setAllocatedUser} />
-          )}
           {allocation === 'trip' && (finishedTrips.length === 0 ? (
             <p className="notice m-0">{x.noFinishedTrips}</p>
           ) : (
@@ -183,8 +175,33 @@ function ExpenseForm({ group, cars, trips, entry, draft }: {
             </label>
           ))}
         </fieldset>
-        <ReceiptSection kind="expense" entryId={draft ? draft.entityId : (entry?.id ?? null)} receipts={draft ? [] : (entry?.receipts ?? [])}
-          draftId={draft?.id} pending={photos} onPendingChange={setPhotos} canDelete={!readOnly} />
+        <MoreFields title={t.common.more}
+          open={!!draft || paidBy !== me.id || date !== today || allocation !== suggested(category) || shownReceipts > 0}
+          holds={[paidBy === me.id ? t.holds.paidByYou : x.paidByName(name(paidBy)), date === today ? t.holds.today : f.date(date), x.allocations[allocation].label, t.holds.receipts(shownReceipts)].join(' · ')}>
+          <fieldset disabled={readOnly} className="form plain">
+            <div className="grid-2">
+              <MemberSelect label={t.common.paidBy} members={group.members} value={paidBy} onChange={setPaidBy} />
+              <label className="field">
+                <span>{t.common.date}</span>
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+              </label>
+            </div>
+            <fieldset>
+              <legend>{x.whoBears}</legend>
+              {ALLOCATION_KEYS.map((key) => (
+                <label key={key} className="check radio">
+                  <input type="radio" name="allocation" value={key} checked={allocation === key} onChange={() => setAllocation(key)} />
+                  <span><strong>{x.allocations[key].label}</strong><br /><span className="subtle small">{x.allocations[key].help}</span></span>
+                </label>
+              ))}
+            </fieldset>
+            {allocation === 'single' && (
+              <MemberSelect label={t.common.person} members={group.members} value={allocatedUser} onChange={setAllocatedUser} />
+            )}
+          </fieldset>
+          <ReceiptSection kind="expense" entryId={draft ? draft.entityId : (entry?.id ?? null)} receipts={draft ? [] : (entry?.receipts ?? [])}
+            draftId={draft?.id} pending={photos} onPendingChange={setPhotos} canDelete={!readOnly} />
+        </MoreFields>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="button-row">
           {!readOnly && <button type="submit" className="button primary" disabled={save.isPending}>{t.common.save}</button>}

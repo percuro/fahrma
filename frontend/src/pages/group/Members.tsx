@@ -75,8 +75,11 @@ function MemberActions({ member, onLink, onRename }: Omit<MemberDetailsProps, 'i
   );
 }
 
-/** A link for one person, by e-mail as well where the instance can: into the group, or into the place of a member. */
-export function LinkCreator({ path, label }: { path: string; label: string }) {
+/**
+ * A link for one person, by e-mail as well where the instance can: into the group, or into the place of a member.
+ * `second`: something else in the view comes first.
+ */
+export function LinkCreator({ path, label, second }: { path: string; label: string; second?: boolean }) {
   const g = useT().group;
   const mail = useMeta().data?.mail;
   const [email, setEmail] = useState('');
@@ -108,7 +111,7 @@ export function LinkCreator({ path, label }: { path: string; label: string }) {
         </label>
       )}
       {create.isError && <p className="error m-0" role="alert">{errorText(create.error)}</p>}
-      <button type="submit" className="button primary" disabled={create.isPending}>{g.createInvite}</button>
+      <button type="submit" className={second ? 'button' : 'button primary'} disabled={create.isPending}>{g.createInvite}</button>
     </form>
   );
 }

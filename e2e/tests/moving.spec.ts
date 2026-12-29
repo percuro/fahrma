@@ -93,7 +93,7 @@ test('move a group to another instance: export, import, same numbers', async ({ 
   await expect(page.getByRole('radio', { name: /Erika/ })).toBeChecked();
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.getByText('Gruppe übernommen')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: group.name })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: group.name, exact: true })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Sam' }).getByText('ohne Zugang')).toBeVisible();
 
   const newId = Number(page.url().match(/\/g\/(\d+)\//)![1]);

@@ -6,8 +6,13 @@
 - **An invitation with an account that is there:** opened with the login provider, a link into a group no longer says that this login already belongs to an account; it joins with that account.
 - After logging in with the provider, the page that was asked for opens, not always the start page.
 - **The same words in all apps of the household,** and one way to share a link, as a QR code too.
+- **One link for everybody:** a group has one link for its chat. Whoever opens it says who they are if they are already in the group without an account, and otherwise joins as a new person. It can be withdrawn, and is withdrawn by itself when somebody is removed from the group.
+- **Paying after settling up:** IBAN and PayPal.me name go into the profile, encrypted. Whoever owes that person money after a settlement sees them with the amount, a GiroCode and a PayPal link; nobody else does. fahrma moves no money.
+- **What the car needs, and when:** inspection, service, tyres, insurance or something of your own, by day, by kilometres or by both. It shows on the overview from 30 days or 1,000 km before; ticked off, it moves on to the next time.
+- **Two notifications more:** when somebody enters, changes or deletes something that concerns you, and when a car needs something. Both can be switched off in the profile.
 - **What stays until 2.0** is written down in [docs/api.md](docs/api.md#stability): what other apps read with a key, how a start page connects, the settings, the data.
-- No migration.
+- **A key for what is encrypted:** made on the first start as `secrets.key` next to the database, or set with `SECRETS_KEY`. Keep a copy apart from the backup, see [docs/self-hosting.md](docs/self-hosting.md#backup-and-restore).
+- Migration 0014 adds three tables and a column, and changes nothing that is there.
 
 ## 0.20.1 – 2026-12-28
 

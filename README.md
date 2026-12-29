@@ -13,11 +13,12 @@ Shared cars run on trust. fahrma is a small, self-hosted cost tracker for cars s
 - **Fair rate per km** per car and period, calculated from the actual fuel costs. Fuel without driven km carries over to the next period.
 - **Works in the underground car park:** without a connection, entries are kept on the phone as drafts and sent automatically later – never twice. The app also starts offline.
 - **Reservation calendar:** see who has which car when, reserve it for yourself or someone else; clashes are refused with the name of whoever has it.
-- **Reminders on the phone** by Web Push: before your reservation, when someone books for you, when a trip is still running, on a new settlement. No app store, no account with Google or Apple, nothing to configure.
+- **Reminders on the phone** by Web Push: before your reservation, when someone books for you, when a trip is still running, on a new settlement, when the car needs something. No app store, no account with Google or Apple, nothing to configure.
 - **Statistics per car:** km per month, consumption full to full, cost per 100 km, price per litre or kWh, costs by category and who drove how much.
-- **Settlements** freeze a period, show at most n−1 transfers, and let the people involved tick them off. Only the latest settlement can be undone.
+- **Settlements** freeze a period and end in sentences: who pays whom how much, with at most n−1 transfers. Whoever pays sees the other person's IBAN or PayPal link and a GiroCode, if they entered one, and ticks it off. Only the latest settlement can be undone.
+- **What the car needs next:** inspection, service, tyres, insurance, by day or by kilometres, with a reminder in time.
 - **Checks instead of surprises:** overlapping odometer readings are rejected, gaps are shown and must be confirmed, running trips block settling.
-- **Groups with roles:** every person has their own login; admins add cars and invite others with a one-time link. People who do not want an account can be added by name; the others record for them, and a personal link lets them take over later. Audit log of every change, CSV and complete JSON export.
+- **Groups with roles:** every person has their own login; admins add cars and invite others with one link for the group's chat, or one for a single person. People who do not want an account can be added by name; the others record for them, and they can take over their place later. Audit log of every change, CSV and complete JSON export.
 - **Move freely:** export a group as JSON and import it on another instance – self-hosted to hosted and back – with every entry and settlement intact.
 - **Login through your own provider** (optional): Authelia, Authentik, Pocket ID, Keycloak or any other OpenID Connect provider, next to passwords or instead of them – for invitations, registration, the first setup and linking an existing account. See [docs/oidc.md](docs/oidc.md).
 - **Optional e-mail:** forgot password, confirmed addresses, invitations by mail, registration with address confirmation. Without it, everything works with links.

@@ -14,6 +14,7 @@ from app.schemas.audit import AuditRead
 from app.schemas.group import (
     GroupCreate,
     GroupDelete,
+    GroupLinkRead,
     GroupRead,
     GroupUpdate,
     InviteCreate,
@@ -170,6 +171,23 @@ def create_personal_invite(
     ctx.require_admin()
     placeholder = group_service.placeholder_of(ctx, user_id)
     return _invite(ctx, data, request, background, placeholder)
+
+
+@router.get("/{group_id}/link", response_model=GroupLinkRead)
+def show_link(ctx: GroupContext = Depends(require_member)):
+    """The link everybody can join with, for sharing it again (group admins only)."""
+    return group_service.read_link(ctx)
+
+
+@router.post("/{group_id}/link", response_model=GroupLinkRead, status_code=status.HTTP_201_CREATED)
+def create_link(ctx: GroupContext = Depends(require_member)):
+    """Makes the link; if there is one already, that one stops working."""
+    return group_service.create_link(ctx)
+
+
+@router.delete("/{group_id}/link", status_code=status.HTTP_204_NO_CONTENT)
+def withdraw_link(ctx: GroupContext = Depends(require_member)):
+    group_service.withdraw_link(ctx)
 
 
 @router.get("/{group_id}/audit", response_model=list[AuditRead])

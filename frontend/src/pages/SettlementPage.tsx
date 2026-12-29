@@ -3,10 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { errorText } from '../lib/api';
 import { describeWarning } from '../lib/errors';
 import type { Settlement } from '../lib/types';
-import { useBalance, useGroup, useGroupId, useGroupMutation, useMemberNames, useSettlements } from '../hooks/useGroupData';
+import { useBalance, useGroup, useGroupId, useGroupMutation, useSettlements } from '../hooks/useGroupData';
 import { useFormat } from '../hooks/useFormat';
+import { useTransferText } from '../hooks/useTransferText';
 import { useT } from '../i18n';
 import { BalanceTables } from '../components/BalanceTables';
+import { MoreFields } from '../components/MoreFields';
 import { useFeedback } from '../components/feedback-context';
 import { queryState } from '../components/queryState';
 import { ChevronRightIcon } from '../components/Icons';
@@ -25,8 +27,10 @@ function SettlementPreview({ today }: { today: string }) {
   const { confirm, toast } = useFeedback();
   const gid = useGroupId();
   const navigate = useNavigate();
-  const name = useMemberNames();
-  const [periodEnd, setPeriodEnd] = useState(today);
+  const sentence = useTransferText();
+  // Up to today, unless somebody chooses: at first "today" may be that of the last visit
+  const [chosenEnd, setPeriodEnd] = useState<string | null>(null);
+  const periodEnd = chosenEnd ?? today;
   const [acceptGaps, setAcceptGaps] = useState(false);
   const balance = useBalance(periodEnd);
   const settlements = useSettlements();
@@ -51,58 +55,60 @@ function SettlementPreview({ today }: { today: string }) {
   return (
     <>
       <h1>{s.title}</h1>
-      <div className="card form">
-        <label className="field">
-          <span>{s.periodEnd}</span>
-          <input type="date" value={periodEnd} max={today} onChange={(e) => setPeriodEnd(e.target.value)} />
-        </label>
-        {data && (
-          <p className="subtle m-0">
+      {!data && queryState([balance], false)}
+      {data && !empty && (
+        <section className="card">
+          <h2 className="mt-0">{s.whoPays}</h2>
+          {data.transfers.length === 0 && <p className="m-0">{s.allEven}</p>}
+          <ul className="list">
+            {data.transfers.map((tr) => <li key={`${tr.from_user_id}-${tr.to_user_id}`} className="row"><span className="main">{sentence(tr)}</span></li>)}
+          </ul>
+          <p className="subtle small m-0">
             {s.summary(period(data.period_start, data.period_end), data.trip_count, data.fuel_count, data.expense_count, f.money(data.total_cost_cents))}
           </p>
-        )}
-      </div>
+        </section>
+      )}
+      {data && empty && <p className="subtle">{s.nothing}</p>}
 
-      {balance.isError ? queryState([balance], false) : !data && queryState([balance], false)}
       {data?.warnings.map((w) => (
-        <div key={`${w.code}-${w.car_id ?? ''}-${w.from_km ?? ''}`} className="notice">
-          {describeWarning(w, f)}
-          {w.code === 'km_gap' && ` – ${s.gapHint}`}
+        <div key={`${w.code}-${w.car_id ?? ''}-${w.from_km ?? ''}`} className="notice gap">
+          <p className="m-0">{describeWarning(w, f)}{w.code === 'km_gap' && `. ${s.gapHint}`}</p>
+          {w.code === 'km_gap' && w.car_id !== null && (
+            <Link className="button small" to={`/g/${gid}/trip/new?car=${w.car_id}&from=${w.from_km}&to=${w.to_km}&date=${periodEnd}`}>{s.addTrip}</Link>
+          )}
         </div>
       ))}
 
-      {data && <BalanceTables balance={data} />}
-
-      {data && data.transfers.length > 0 && (
-        <section className="card">
-          <h2 className="mt-0">{s.transfers}</h2>
-          <ul className="list">
-            {data.transfers.map((tr) => (
-              <li key={`${tr.from_user_id}-${tr.to_user_id}`} className="row">
-                <span className="main">{s.pays(name(tr.from_user_id), name(tr.to_user_id))}</span>
-                <strong className="num">{f.money(tr.amount_cents)}</strong>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <div className="card form">
+        <MoreFields title={s.periodEnd} holds={periodEnd === today ? t.holds.today : f.date(periodEnd)} open={periodEnd !== today}>
+          <label className="field">
+            <span className="sr-only">{s.periodEnd}</span>
+            <input type="date" value={periodEnd} max={today} onChange={(e) => setPeriodEnd(e.target.value || null)} />
+          </label>
+        </MoreFields>
+        {data && !empty && (
+          <>
+            {hasGaps && (
+              <label className="check">
+                <input type="checkbox" checked={acceptGaps} onChange={(e) => setAcceptGaps(e.target.checked)} />
+                {s.acceptGaps}
+              </label>
+            )}
+            {create.isError && <p className="error m-0" role="alert">{errorText(create.error)}</p>}
+            <button type="button" className="button primary" onClick={onCreate} disabled={create.isPending || blocking || (hasGaps && !acceptGaps)}>
+              {s.settleNow}
+            </button>
+            {blocking && <p className="subtle small m-0">{s.finishTripsFirst}</p>}
+          </>
+        )}
+      </div>
 
       {data && !empty && (
-        <div className="card form">
-          {hasGaps && (
-            <label className="check">
-              <input type="checkbox" checked={acceptGaps} onChange={(e) => setAcceptGaps(e.target.checked)} />
-              {s.acceptGaps}
-            </label>
-          )}
-          {create.isError && <p className="error" role="alert">{errorText(create.error)}</p>}
-          <button type="button" className="button primary" onClick={onCreate} disabled={create.isPending || blocking || (hasGaps && !acceptGaps)}>
-            {s.settleNow}
-          </button>
-          {blocking && <p className="subtle small m-0">{s.finishTripsFirst}</p>}
-        </div>
+        <details>
+          <summary>{s.why}</summary>
+          <BalanceTables balance={data} />
+        </details>
       )}
-      {data && empty && <p className="subtle">{s.nothing}</p>}
 
       <h2>{s.previous}</h2>
       {settlements.data?.length === 0 && <p className="subtle">{s.none}</p>}

@@ -271,6 +271,21 @@ class OidcInvitationTest(OidcTestCase):
         # Logging in again needs no password
         self.assertEqual(self.sign_in(self.guest(), "sub-anna"), "/")
 
+    def test_the_link_for_everybody_with_a_place(self):
+        members = self.alex.post(f"/v1/groups/{self.gid}/members", json={"display_name": "Anna B."}).json()["members"]
+        place = next(member["user_id"] for member in members if member["placeholder"])
+        url = self.alex.post(f"/v1/groups/{self.gid}/link").json()["url"]
+        guest = self.guest()
+        start = self.start(guest, "/v1/invites/oidc", token=token_of(url), username="anna", member_id=place)
+        self.assertEqual(self.finish(guest, start, "sub-anna"), f"/g/{self.gid}")
+        me = guest.get("/v1/auth/me").json()
+        self.assertEqual((me["id"], me["username"], me["display_name"]), (place, "anna", "Anna B."))
+        # The link goes on, the place is gone
+        other = self.guest()
+        response = accept(other, url, username="ben", password=PASSWORD, member_id=place)
+        self.assertCode(response, 409, "place_taken")
+        self.assertEqual(accept(other, url, username="ben", password=PASSWORD).status_code, 200)
+
     def test_unconfirmed_address_is_not_taken(self):
         self.provider.add_user("sub-carla", email="carla@example.org", preferred_username="carla", email_verified=False)
         guest = self.guest()

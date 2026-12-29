@@ -2,9 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, errorText } from '../lib/api';
-import type { InvitationInfo, Me } from '../lib/types';
+import type { InvitationInfo, Me, Place } from '../lib/types';
 import { ME_KEY, useMe } from '../hooks/useMe';
 import { useI18n, useT } from '../i18n';
+import { PlusIcon, UserIcon } from '../components/Icons';
+import { SettingRow } from '../components/SettingRow';
 import { Loading } from '../components/Status';
 import { LegalLinks } from '../components/LegalLinks';
 import { AccountFields } from '../components/AccountFields';
@@ -29,8 +31,11 @@ export function InvitePage() {
   const token = decodeURIComponent(hash.replace(/^#/, ''));
   const me = useMe();
   const [haveAccount, setHaveAccount] = useState(false);
+  const [who, setWho] = useState<Place | 'new' | null>(null);
+  // Whoever logs in on this page may be in the group already: the link is asked about again
+  const loggedInHere = haveAccount && !!me.data;
   const info = useQuery({
-    queryKey: ['invite', token],
+    queryKey: ['invite', token, loggedInHere],
     queryFn: () => apiFetch<InvitationInfo>('/v1/invites/inspect', { method: 'POST', body: JSON.stringify({ token }) }),
     enabled: token.length > 0,
     retry: false,
@@ -53,9 +58,18 @@ export function InvitePage() {
   if (invitation.kind === 'verify_email') return <VerifyEmail token={token} info={invitation} />;
   if (invitation.kind === 'registration') return <FinishRegistration token={token} info={invitation} />;
   const groupName = invitation.group_name ?? '';
-  // A personal link takes over the place of a member without an account
-  const member = invitation.member_name;
-  if (me.data) return <Join token={token} groupName={groupName} member={member} me={me.data} />;
+  if (invitation.group_id) return <Navigate to={`/g/${invitation.group_id}`} replace />;
+  // The link for everybody: the others may have entered this person already
+  const places = invitation.places ?? [];
+  if (places.length > 0 && !who) return <WhoAreYou groupName={groupName} places={places} onChoose={setWho} />;
+  const place = who === 'new' ? null : who;
+  // Such a place is taken over, or the one a personal link is for
+  const member = place?.name ?? invitation.member_name ?? null;
+  const somebodyElse = places.length > 0 ? () => {
+    setWho(null);
+    void info.refetch();
+  } : undefined;
+  if (me.data) return <Join token={token} groupName={groupName} member={member} place={place?.user_id} me={me.data} onSomebodyElse={somebodyElse} />;
   if (haveAccount) return <LoginPage title={t.invite.loginToJoin(groupName)} />;
   return (
     <NewAccount token={token}
@@ -63,6 +77,8 @@ export function InvitePage() {
       intro={member ? t.invite.createAccountAs(member) : t.invite.createAccount}
       submit={member ? t.invite.takeOverSubmit : t.invite.submit}
       initialName={member ?? ''}
+      place={place?.user_id}
+      onSomebodyElse={somebodyElse}
       onHaveAccount={() => setHaveAccount(true)} />
   );
 }
@@ -82,7 +98,36 @@ function useAccept(token: string, stay = false) {
   });
 }
 
-function Join({ token, groupName, member, me }: { token: string; groupName: string; member: string | null; me: Me }) {
+/** Some names of the group have no account yet: whoever is one of them takes over what is entered for it. */
+function WhoAreYou({ groupName, places, onChoose }: { groupName: string; places: Place[]; onChoose: (who: Place | 'new') => void }) {
+  const t = useT();
+  return (
+    <main className="center">
+      <div className="card login">
+        <h1>{t.invite.whoTitle(groupName)}</h1>
+        <p className="subtle m-0">{t.invite.whoIntro}</p>
+        <ul className="group">
+          {places.map((place) => (
+            <SettingRow key={place.user_id} icon={<UserIcon />} title={place.name} onOpen={() => onChoose(place)} />
+          ))}
+          <SettingRow icon={<PlusIcon />} title={t.invite.whoNew} onOpen={() => onChoose('new')} />
+        </ul>
+      </div>
+    </main>
+  );
+}
+
+interface JoinProps {
+  token: string;
+  groupName: string;
+  /** Whose place is taken over, by a personal link or because it was chosen (then with its id) */
+  member: string | null;
+  place?: number;
+  me: Me;
+  onSomebodyElse?: () => void;
+}
+
+function Join({ token, groupName, member, place, me, onSomebodyElse }: JoinProps) {
   const t = useT();
   const accept = useAccept(token);
   return (
@@ -91,9 +136,10 @@ function Join({ token, groupName, member, me }: { token: string; groupName: stri
         <h1>{member ? t.invite.titleAs(groupName, member) : t.invite.title}</h1>
         <p>{member ? t.invite.takeOverQuestion(me.display_name, groupName, member) : t.invite.joinQuestion(me.display_name, groupName)}</p>
         {accept.isError && <p className="error" role="alert">{errorText(accept.error)}</p>}
-        <button type="button" className="button primary" onClick={() => accept.mutate({})} disabled={accept.isPending}>
+        <button type="button" className="button primary" onClick={() => accept.mutate({ member_id: place })} disabled={accept.isPending}>
           {member ? t.invite.takeOver : t.invite.join}
         </button>
+        {onSomebodyElse && <button type="button" className="link-button" onClick={onSomebodyElse}>{t.invite.somebodyElse}</button>}
       </div>
     </main>
   );
@@ -144,12 +190,15 @@ function FinishRegistration({ token, info }: { token: string; info: InvitationIn
   );
 }
 
-function NewAccount({ token, title, intro, submit, initialName = '', onHaveAccount }: {
+function NewAccount({ token, title, intro, submit, initialName = '', place, onSomebodyElse, onHaveAccount }: {
   token: string;
   title: string;
   intro: string;
   submit: string;
   initialName?: string;
+  /** The chosen place in the group, taken over with the new account */
+  place?: number;
+  onSomebodyElse?: () => void;
   onHaveAccount?: () => void;
 }) {
   const t = useT();
@@ -161,7 +210,7 @@ function NewAccount({ token, title, intro, submit, initialName = '', onHaveAccou
   const oidc = !!meta.data?.oidc;
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (form.validate()) accept.mutate({ ...form.body(), locale: lang });
+    if (form.validate()) accept.mutate({ ...form.body(), locale: lang, member_id: place });
   };
   const error = form.error || (accept.isError ? errorText(accept.error) : '');
   return (
@@ -173,7 +222,8 @@ function NewAccount({ token, title, intro, submit, initialName = '', onHaveAccou
         {error && <p className="error" role="alert">{error}</p>}
         {passwords && <button type="submit" className="button primary" disabled={accept.isPending}>{submit}</button>}
         {oidc && passwords && <p className="subtle divider">{t.oidc.or}</p>}
-        {oidc && <ProviderAccount token={token} form={form} primary={!passwords} />}
+        {oidc && <ProviderAccount token={token} form={form} place={place} primary={!passwords} />}
+        {onSomebodyElse && <button type="button" className="link-button" onClick={onSomebodyElse}>{t.invite.somebodyElse}</button>}
         {onHaveAccount && <button type="button" className="link-button" onClick={onHaveAccount}>{t.invite.haveAccount}</button>}
         <LegalLinks />
       </form>
@@ -182,12 +232,12 @@ function NewAccount({ token, title, intro, submit, initialName = '', onHaveAccou
 }
 
 /** "Continue with …": the same name and username, no password; the account is created after the provider. */
-function ProviderAccount({ token, form, primary }: { token: string; form: AccountForm; primary: boolean }) {
+function ProviderAccount({ token, form, place, primary }: { token: string; form: AccountForm; place?: number; primary: boolean }) {
   const { lang } = useI18n();
   const body = () => {
     if (!form.validate({ withoutPassword: true })) return null;
     const { username, display_name } = form.body();
-    return { token, username, display_name, locale: lang };
+    return { token, username, display_name, locale: lang, member_id: place };
   };
   return <OidcButton action="continue" path="/v1/invites/oidc" primary={primary} body={body} />;
 }

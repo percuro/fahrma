@@ -81,7 +81,7 @@ th, td { border-bottom-color: var(--hair); }
 .legal-links a { color: var(--muted); min-height: var(--tap); display: inline-flex; align-items: center; }
 
 /* ---------- Overview ---------- */
-/* Quick entry: the three things people do next to the car */
+/* Quick entry: the trip first, and what else people do next to the car */
 .quick-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.625rem; margin-bottom: 0.625rem; }
 .quick-actions .button {
   flex-direction: column; gap: var(--space-1); min-height: 4.5rem; padding: var(--space-2);
@@ -89,6 +89,14 @@ th, td { border-bottom-color: var(--hair); }
 }
 .quick-actions .button:not(.primary) { border-color: transparent; background: var(--pane); box-shadow: var(--lift); }
 .quick-actions .button svg { width: 1.5rem; height: 1.5rem; }
+.quick-actions .button:first-child { grid-column: 1 / -1; flex-direction: row; gap: var(--space-2); min-height: 3.5rem; font-size: var(--text-md); }
+@media (min-width: 37.5rem) {
+  .quick-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .quick-actions .button:first-child { grid-column: auto; }
+}
+
+/* A page title with the one way on from here next to it */
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 
 /* The car now: a pane, or the dark card while a trip runs */
 .car-now { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: var(--space-4); margin-bottom: 0.625rem; }
@@ -111,32 +119,16 @@ th, td { border-bottom-color: var(--hair); }
 .finish-row { display: grid; gap: var(--space-3); }
 @media (min-width: 37.5rem) { .finish-row { grid-template-columns: 1fr auto; align-items: end; } }
 
+/* How far the trip was, as large as it matters */
+.driven { margin: 0; color: var(--muted); }
+.driven b { color: var(--text); font-size: 1.75rem; font-weight: 450; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.gap { display: grid; gap: var(--space-3); }
+
 /* A column per week of the month; the running week in the second light */
 .week-columns { display: flex; align-items: flex-end; gap: 6px; height: 3.5rem; }
 .week-columns i { flex: 1; max-width: 1.25rem; height: max(4px, calc(var(--v) * 100%)); border-radius: 5px; background: linear-gradient(var(--mark-1), color-mix(in srgb, var(--mark-1) 45%, transparent)); }
 .week-columns .now { background: var(--mark-2); }
 .week-columns .ahead { background: var(--off); }
-/* An amount as long as it is: smaller before it would be cut */
-.tile:has(.money) { container-type: inline-size; }
-.fig.money { font-size: 1.75rem; font-size: clamp(1.25rem, calc(172cqi / var(--chars)), 2.625rem); white-space: nowrap; }
-/* What you paid against what your trips cost */
-.weighing { display: grid; gap: var(--space-2); margin: 0; }
-.weighing > div { display: grid; grid-template-columns: 1fr auto; gap: 3px var(--space-2); font-size: 0.8125rem; }
-.weighing dt { color: var(--muted); }
-.weighing dd { margin: 0; font-variant-numeric: tabular-nums; }
-.weighing i { grid-column: 1 / -1; height: 6px; border-radius: 9px; background: linear-gradient(90deg, var(--mark-1) var(--value), var(--off) 0); }
-.weighing i.mine { background: linear-gradient(90deg, var(--mark-2) var(--value), var(--off) 0); }
-
-/* The next reservations, and two weeks as a row of days */
-.next-ones { margin: -0.5rem 0 0; padding: 0; list-style: none; }
-.next-ones > li + li { border-top: 1px solid var(--hair); }
-.next-ones .row { padding: var(--space-2) 0; }
-.fortnight { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
-.fortnight span { display: grid; justify-items: center; gap: 4px; font-size: 0.75rem; color: var(--muted); }
-.fortnight i { width: 100%; height: 9px; border-radius: 3.5px; background: var(--off); }
-.fortnight .on { background: var(--mark-1); }
-.fortnight .mine { background: var(--mark-2); }
-
 /* Entries waiting on this device: marked, but not the one featured card */
 .card.highlight { box-shadow: inset 0 0 0 1.5px var(--mark-2), var(--lift); }
 /* A draft: the entry (opens it), its state and, for some, buttons */
@@ -146,6 +138,19 @@ th, td { border-bottom-color: var(--hair); }
 /* ---------- Settlement ---------- */
 .transfer { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-3) 0; }
 .transfer .who { flex: 1; min-width: 10rem; }
+
+/* ---------- Paying someone back ---------- */
+/* Banking apps read the code dark on white, whatever the colours around it */
+.girocode { display: grid; justify-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.girocode svg { display: block; width: min(15rem, 100%); height: auto; border-radius: var(--radius-s); background: #fff; }
+.girocode figcaption { color: var(--muted); font-size: var(--text-sm); text-align: center; }
+.to-copy { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
+.to-copy dl { margin: 0; }
+.to-copy dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-3); padding: var(--space-2) 0; }
+.to-copy dl > div + div { border-top: 1px solid var(--hair); }
+.to-copy dt { grid-column: 1; color: var(--muted); font-size: var(--text-sm); }
+.to-copy dd { grid-column: 1; margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.to-copy .button { grid-column: 2; grid-row: 1 / span 2; }
 
 /* ---------- History ---------- */
 /* Wraps instead of scrolling sideways, so no tab is hidden behind the edge on a phone */

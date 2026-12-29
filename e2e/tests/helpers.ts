@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 
 export interface Group {
   id: number;
@@ -89,6 +89,13 @@ export async function confirmDialog(page: Page, button: string | RegExp) {
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: button }).click();
   await expect(dialog).toBeHidden();
+}
+
+/** Opens what a form keeps under "Mehr" (date, note, receipts), or the one below the link for the group. */
+export async function openMore(scope: Page | Locator) {
+  const more = scope.locator('details.more-fields');
+  if (!(await more.evaluate((element: HTMLDetailsElement) => element.open))) await more.locator('summary').click();
+  return more;
 }
 
 /** The sheet that is open over the page: a setting, a person of the group. */

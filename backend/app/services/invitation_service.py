@@ -1,9 +1,10 @@
-"""One-time links: into a group, to create an account, to set a new password, to confirm an
-e-mail address, or to finish an open registration.
+"""Links: into a group, to create an account, to set a new password, to confirm an e-mail address,
+or to finish an open registration. All work once, except the one a group has for everybody.
 
 Every link is PUBLIC_URL/invite#<token>. The token sits in the URL fragment, so it never
 reaches server logs or Referer headers; the web app reads it and sends it in the body.
-Only its SHA-256 hash is stored. Using a link is atomic: the first request that marks it
+Only its SHA-256 hash is stored (for the link for everybody also the token itself, encrypted, so
+that the group's admins can show it again). Using a link is atomic: the first request that marks it
 as used wins, a second one finds it invalid.
 
 With e-mail set up, links can also be sent by mail. Requests that start from an address
@@ -25,7 +26,7 @@ from sqlalchemy.orm import Session
 from app.config import get_invite_expiry_days, get_public_url
 from app.errors import AppError
 from app.models.audit import AuditEntry
-from app.models.group import Group, Invite, Membership
+from app.models.group import GROUP_LINK_USES, Group, GroupLink, Invite, Membership
 from app.models.invitation import (
     PURPOSE_PASSWORD_RESET,
     PURPOSE_REGISTRATION,
@@ -42,6 +43,7 @@ from app.schemas.invitation import (
     InvitationCreated,
     InvitationInfo,
     InvitationRead,
+    Place,
 )
 from app.services import mail_texts, security_log
 from app.services.auth_service import AccountError, AuthService, normalize_username, require_password_login, utcnow
@@ -70,6 +72,10 @@ def invalid() -> AppError:
     return AppError(status.HTTP_404_NOT_FOUND, "invite_invalid", "This link is invalid, expired or already used")
 
 
+def place_taken() -> AppError:
+    return AppError(status.HTTP_409_CONFLICT, "place_taken", "Somebody else has this place in the meantime")
+
+
 def email_taken() -> AppError:
     return AppError(status.HTTP_409_CONFLICT, "email_taken", "This address belongs to another account")
 
@@ -93,6 +99,8 @@ class External:
 
     attach: Callable[[User], None]
 
+
+Link = Invite | GroupLink | Invitation
 
 # Links that can be used through the provider (not: confirming an address, finishing a registration)
 EXTERNAL_KINDS = ("group", "personal", PURPOSE_SIGNUP, PURPOSE_PASSWORD_RESET)
@@ -372,14 +380,19 @@ class InvitationService:
 
     # --- Public -------------------------------------------------------------
 
-    def inspect(self, token: str, request: Request) -> InvitationInfo:
+    def inspect(self, token: str, request: Request, user: User | None = None) -> InvitationInfo:
         found = self._find_valid(token, request)
-        if isinstance(found, Invite):
-            placeholder = self.db.get(User, found.placeholder_user_id) if found.placeholder_user_id else None
+        if not isinstance(found, Invitation):
+            place_id = found.placeholder_user_id if isinstance(found, Invite) else None
+            placeholder = self.db.get(User, place_id) if place_id else None
+            membership = self._membership(found.group_id, user.id) if user is not None else None
             return InvitationInfo(
                 kind="group",
                 group_name=found.group.name,
+                group_id=found.group_id if membership is not None and membership.active else None,
                 member_name=placeholder.display_name if placeholder else None,
+                # Whoever was in the group before has a place of their own
+                places=self._places(found.group_id) if placeholder is None and membership is None else [],
                 expires_at=found.expires_at,
             )
         target = self.db.get(User, found.target_user_id) if found.target_user_id else None
@@ -398,7 +411,7 @@ class InvitationService:
 
     # --- Through the OIDC provider --------------------------------------------
 
-    def find_for_provider(self, token: str, request: Request) -> Invite | Invitation:
+    def find_for_provider(self, token: str, request: Request) -> Link:
         """The link behind a token, if it can be used through the provider (checked before the redirect)."""
         found = self._find_valid(token, request)
         if kind_of(found) not in EXTERNAL_KINDS:
@@ -417,7 +430,7 @@ class InvitationService:
 
     def accept_external(
         self,
-        model: type[Invite] | type[Invitation],
+        model: type[Link],
         row_id: int,
         data: InvitationAccept,
         request: Request,
@@ -428,7 +441,7 @@ class InvitationService:
         """Finish a link after the provider: the link was found by its token before the redirect.
         `user`: the provider's account is linked to this one already, which then joins."""
         found = self.db.get(model, row_id)
-        if found is None or found.used_at is not None or found.expires_at <= utcnow():
+        if found is None or not _is_open(found, utcnow()):
             raise invalid()
         if kind_of(found) not in EXTERNAL_KINDS:
             raise invalid()
@@ -436,16 +449,17 @@ class InvitationService:
 
     def _accept_found(
         self,
-        found: Invite | Invitation,
+        found: Link,
         data: InvitationAccept,
         request: Request,
         response: Response,
         user: User | None,
         external: External | None,
     ) -> InvitationAccepted:
-        if isinstance(found, Invite):
-            if found.placeholder_user_id is not None:
-                return self._accept_personal(found, data, request, response, user, external)
+        if not isinstance(found, Invitation):
+            place_id = found.placeholder_user_id if kind_of(found) == "personal" else data.member_id
+            if place_id is not None:
+                return self._accept_place(found, place_id, data, request, response, user, external)
             return self._accept_group(found, data, request, response, user, external)
         if found.purpose == PURPOSE_VERIFY_EMAIL:
             self._verify_email(found, request)
@@ -463,14 +477,15 @@ class InvitationService:
 
     def _accept_group(
         self,
-        invite: Invite,
+        link: Invite | GroupLink,
         data: InvitationAccept,
         request: Request,
         response: Response,
         user: User | None,
         external: External | None = None,
     ) -> InvitationAccepted:
-        group_id = invite.group_id
+        """Join as somebody new."""
+        group_id = link.group_id
         if user is not None:
             membership = self._membership(group_id, user.id)
             if membership is not None and membership.active:
@@ -481,9 +496,10 @@ class InvitationService:
         new_account = user is None
         if new_account:
             username, password = self._new_account_input(data.username, data.password, external)
-        self._claim(Invite, invite.id)
+        self._claim(type(link), link.id)
         if new_account:
-            user = self._create_account(username, password, data, role=None, via="group_link", email=invite.email)
+            email = link.email if isinstance(link, Invite) else None
+            user = self._create_account(username, password, data, role=None, via="group_link", email=email)
             if external is not None:
                 external.attach(user)
         membership = self._membership(group_id, user.id)
@@ -491,28 +507,32 @@ class InvitationService:
             self.db.add(Membership(group_id=group_id, user_id=user.id))
         else:
             membership.active = True
-        self.db.execute(update(Invite).where(Invite.id == invite.id).values(used_by_user_id=user.id))
+        if isinstance(link, Invite):
+            self.db.execute(update(Invite).where(Invite.id == link.id).values(used_by_user_id=user.id))
         self.db.commit()
         if new_account:
             self.db.refresh(user)
             self.auth.start_session(user, request, response, AUTH_OIDC if external else AUTH_PASSWORD)
         return InvitationAccepted(kind="group", group_id=group_id)
 
-    def _accept_personal(
+    def _accept_place(
         self,
-        invite: Invite,
+        link: Invite | GroupLink,
+        place_id: int,
         data: InvitationAccept,
         request: Request,
         response: Response,
         user: User | None,
         external: External | None = None,
     ) -> InvitationAccepted:
-        """A personal link: the new or logged-in account takes over a placeholder member."""
-        group_id = invite.group_id
-        placeholder = self.db.get(User, invite.placeholder_user_id)
-        place = self._membership(group_id, placeholder.id) if placeholder else None
+        """The new or logged-in account takes over the place of a member without an account: the one
+        a personal link is for, or the one the person said is them."""
+        group_id = link.group_id
+        personal = kind_of(link) == "personal"
+        placeholder = self.db.get(User, place_id)
+        place = self._membership(group_id, place_id) if placeholder else None
         if placeholder is None or not placeholder.placeholder or place is None or not place.active:
-            raise invalid()
+            raise invalid() if personal else place_taken()
         if user is not None:
             if self._membership(group_id, user.id) is not None:
                 raise AppError(
@@ -521,29 +541,41 @@ class InvitationService:
                     "You are already in this group; this link is meant for someone else",
                 )
             check_new_group(self.db, user.id)
-            self._claim(Invite, invite.id)
+            self._claim(type(link), link.id)
+            self._claim_place(placeholder)
             reassign(self.db, group_id, placeholder.id, user.id)
-            self.db.execute(
-                update(Invite).where(Invite.id == invite.id).values(used_by_user_id=user.id, placeholder_user_id=None)
-            )
+            if isinstance(link, Invite):
+                self.db.execute(
+                    update(Invite).where(Invite.id == link.id).values(used_by_user_id=user.id, placeholder_user_id=None)
+                )
             self.db.execute(delete(User).where(User.id == placeholder.id))
             account, new_account = user, False
         else:
             username, password = self._new_account_input(data.username, data.password, external)
-            self._claim(Invite, invite.id)
+            self._claim(type(link), link.id)
+            self._claim_place(placeholder)
             # The placeholder row becomes the account: its bookings are already its own
             placeholder.username = username
             placeholder.password_hash = AuthService.hash_password(password) if password is not None else NO_PASSWORD
             placeholder.display_name = (data.display_name or "").strip() or placeholder.display_name
             placeholder.locale = data.locale
-            placeholder.placeholder = False
             placeholder.is_active = True
-            placeholder.email = self._free_email(invite.email)
-            self.db.execute(update(Invite).where(Invite.id == invite.id).values(used_by_user_id=placeholder.id))
-            self.db.flush()
+            if isinstance(link, Invite):
+                placeholder.email = self._free_email(link.email)
+                self.db.execute(update(Invite).where(Invite.id == link.id).values(used_by_user_id=placeholder.id))
+            try:
+                self.db.flush()
+            except IntegrityError as exc:
+                self.db.rollback()
+                raise AppError(status.HTTP_409_CONFLICT, "username_taken", "Username already exists") from exc
+            # Whatever other personal link was open for this place has nothing left to give
+            self.db.execute(
+                delete(Invite).where(Invite.placeholder_user_id == placeholder.id, Invite.used_at.is_(None))
+            )
             if external is not None:
                 external.attach(placeholder)
-            security_log.record(self.db, "account.created", target=placeholder, commit=False, via="personal_link")
+            via = "personal_link" if personal else "group_link"
+            security_log.record(self.db, "account.created", target=placeholder, commit=False, via=via)
             account, new_account = placeholder, True
         self.db.add(
             AuditEntry(
@@ -714,38 +746,66 @@ class InvitationService:
         user.email = self._free_email(email)
         return user
 
-    def _claim(self, model: type[Invite] | type[Invitation], row_id: int) -> None:
-        """Mark the link as used; of two simultaneous requests only one changes the row."""
+    def _claim(self, model: type[Link], row_id: int) -> None:
+        """Mark the link as used; of two simultaneous requests only one changes the row. The link for
+        everybody counts instead, up to its end."""
         now = utcnow()
+        statement = update(model).where(model.id == row_id, model.expires_at > now)
+        if model is GroupLink:
+            statement = statement.where(GroupLink.uses < GROUP_LINK_USES).values(uses=GroupLink.uses + 1)
+        else:
+            statement = statement.where(model.used_at.is_(None)).values(used_at=now)
+        if self.db.execute(statement).rowcount != 1:
+            self.db.rollback()
+            raise invalid()
+
+    def _claim_place(self, placeholder: User) -> None:
+        """Of two people who say at the same moment that this is them, only one gets the place."""
         claimed = self.db.execute(
-            update(model).where(model.id == row_id, model.used_at.is_(None), model.expires_at > now).values(used_at=now)
+            update(User).where(User.id == placeholder.id, User.placeholder.is_(True)).values(placeholder=False)
         ).rowcount
         if claimed != 1:
             self.db.rollback()
-            raise invalid()
+            raise place_taken()
+
+    def _places(self, group_id: int) -> list[Place]:
+        """Who is in the group without an account."""
+        rows = self.db.execute(
+            select(User.id, User.display_name)
+            .join(Membership, Membership.user_id == User.id)
+            .where(Membership.group_id == group_id, Membership.active.is_(True), User.placeholder.is_(True))
+            .order_by(Membership.created_at, Membership.id)
+        )
+        return [Place(user_id=user_id, name=name) for user_id, name in rows]
 
     def _membership(self, group_id: int, user_id: int) -> Membership | None:
         return self.db.scalars(
             select(Membership).where(Membership.group_id == group_id, Membership.user_id == user_id)
         ).first()
 
-    def _find_valid(self, token: str, request: Request) -> Invite | Invitation:
+    def _find_valid(self, token: str, request: Request) -> Link:
         ip_address = client_ip(request)
         invitation_rate_limiter.check(ip_address, ip_address)
         token_hash = AuthService.hash_token(token.strip())
-        now = utcnow()
-        found: Invite | Invitation | None = self.db.scalars(
-            select(Invitation).where(Invitation.token_hash == token_hash)
-        ).first()
-        if found is None:
-            found = self.db.scalars(select(Invite).where(Invite.token_hash == token_hash)).first()
-        if found is None or found.used_at is not None or found.expires_at <= now:
+        found: Link | None = None
+        for model in (Invitation, Invite, GroupLink):
+            if (found := self.db.scalars(select(model).where(model.token_hash == token_hash)).first()) is not None:
+                break
+        if found is None or not _is_open(found, utcnow()):
             security_log.count_failure(self.db, invitation_rate_limiter, ip_address, request)
             raise invalid()
         return found
 
 
-def kind_of(found: Invite | Invitation) -> str:
+def _is_open(found: Link, now: datetime) -> bool:
+    if found.expires_at <= now:
+        return False
+    return found.uses < GROUP_LINK_USES if isinstance(found, GroupLink) else found.used_at is None
+
+
+def kind_of(found: Link) -> str:
+    if isinstance(found, GroupLink):
+        return "group"
     if isinstance(found, Invite):
         return "personal" if found.placeholder_user_id is not None else "group"
     return found.purpose

@@ -157,6 +157,8 @@ The dump does not contain the photos. Back up the `receipts` directory as well â
 
 Restoring the photos means copying that directory back into the volume (owned by the container user, uid 10001). Photos whose entry is not in the restored database are removed after an hour; entries whose photo is missing show no picture.
 
+The payment details (IBAN, account holder, PayPal.me name) and the link into a group are encrypted in the database. The key is `secrets.key` next to the database, unless you set [`SECRETS_KEY`](configuration.md); the dump does not contain it. Keep a copy somewhere else than the backup (a password manager will do), and put it back into the volume before the app starts (owned by uid 10001, mode 600), or set it as `SECRETS_KEY`. Without it everybody enters their payment details again and makes a new link; everything else stays readable.
+
 Restore into an empty data volume (the command refuses to overwrite an existing database):
 
 ```bash

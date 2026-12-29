@@ -127,5 +127,57 @@ class OidcMigrationTest(unittest.TestCase):
             alembic(path, "downgrade", "0010")
 
 
+class LinksDatesPaymentMigrationTest(unittest.TestCase):
+    """0014 adds the link for everybody, payment details and the dates of a car; what is there stays."""
+
+    def test_there_and_back(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fahrma.db"
+            alembic(path, "upgrade", "0013")
+            connection = sqlite3.connect(path)
+            try:
+                connection.executescript(
+                    """
+                    INSERT INTO users (id, username, display_name, password_hash, is_active, role)
+                      VALUES (1, 'kim', 'Kim', 'x', 1, 'admin');
+                    INSERT INTO groups (id, name, currency) VALUES (1, 'Family', 'EUR');
+                    INSERT INTO cars (id, group_id, name, start_odometer_km, archived) VALUES (1, 1, 'Car', 0, 0);
+                    """
+                )
+                connection.commit()
+            finally:
+                connection.close()
+            alembic(path, "upgrade", "head")
+            connection = sqlite3.connect(path)
+            try:
+                connection.execute("PRAGMA foreign_keys=ON")
+                connection.executescript(
+                    """
+                    INSERT INTO group_links (id, group_id, token_hash, token_sealed, created_by, expires_at)
+                      VALUES (1, 1, 'h', 's', 1, '2030-01-01');
+                    INSERT INTO payout_details (user_id, sealed, updated_at) VALUES (1, 's', '2026-12-29');
+                    INSERT INTO car_dates (group_id, car_id, kind, due_km) VALUES (1, 1, 'service', 15000);
+                    """
+                )
+                self.assertEqual(connection.execute("SELECT uses FROM group_links").fetchone(), (0,))
+                with self.assertRaises(sqlite3.IntegrityError):  # neither a day nor kilometres
+                    connection.execute("INSERT INTO car_dates (group_id, car_id, kind) VALUES (1, 1, 'service')")
+                with self.assertRaises(sqlite3.IntegrityError):  # one link per group
+                    connection.execute(
+                        "INSERT INTO group_links (group_id, token_hash, token_sealed, created_by, expires_at)"
+                        " VALUES (1, 'i', 's', 1, '2030-01-01')"
+                    )
+                connection.commit()
+            finally:
+                connection.close()
+            alembic(path, "downgrade", "0013")
+            connection = sqlite3.connect(path)
+            try:
+                self.assertEqual(connection.execute("SELECT name FROM cars").fetchall(), [("Car",)])
+                self.assertEqual(connection.execute("SELECT name FROM groups").fetchall(), [("Family",)])
+            finally:
+                connection.close()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,10 +13,11 @@ from app.models.api_token import ApiToken
 from app.models.audit import AuditEntry
 from app.models.expense import Expense
 from app.models.fuel import FuelEntry
-from app.models.group import ROLE_ADMIN, ROLE_MEMBER, Group, Invite, Membership
+from app.models.group import ROLE_ADMIN, ROLE_MEMBER, Group, GroupLink, Invite, Membership
 from app.models.idempotency import IdempotencyKey
 from app.models.invitation import Invitation
 from app.models.oidc_state import OidcLoginState
+from app.models.payout import PayoutDetails
 from app.models.push import PushSubscription, SentNotification
 from app.models.reservation import Reservation
 from app.models.settlement import Settlement, SettlementTransfer
@@ -24,7 +25,7 @@ from app.models.trip import Trip, TripExternalPayment, TripShare
 from app.models.user import AUTH_OIDC, NO_PASSWORD, ROLE_USER, OidcIdentity, User
 from app.repositories.auth_repository import AuthRepository
 from app.schemas.auth import DeletionPreview, SessionRead
-from app.services import security_log
+from app.services import payout_service, security_log
 from app.services.auth_service import AccountError, AuthService, clear_session_cookie, require_password_login, utcnow
 from app.services.client_address import client_ip
 from app.services.devices import describe_user_agent
@@ -207,6 +208,8 @@ class AccountService:
         self._anonymize_snapshots(user)
         # Open links of this account stop working
         self.db.execute(delete(Invite).where(Invite.created_by == user.id, Invite.used_at.is_(None)))
+        self.db.execute(delete(GroupLink).where(GroupLink.created_by == user.id))
+        self.db.execute(delete(PayoutDetails).where(PayoutDetails.user_id == user.id))
         self.db.execute(
             delete(Invitation).where(
                 or_(Invitation.target_user_id == user.id, Invitation.created_by_user_id == user.id),
@@ -304,6 +307,7 @@ class AccountService:
                 "has_password": user.has_password,
             },
             "oidc": _oidc_export(user.oidc_identity),
+            "payout": _payout_export(self.db, user),
             "sessions": [
                 {
                     "created_at": session.created_at.isoformat(),
@@ -352,6 +356,11 @@ class AccountService:
                 .order_by(Reservation.starts_at)
             ),
         }
+
+
+def _payout_export(db: Session, user: User) -> dict:
+    details = payout_service.read_own(db, user)
+    return {name: details[name] for name in ("iban", "holder", "paypal")}
 
 
 def _oidc_export(link: OidcIdentity | None) -> dict | None:

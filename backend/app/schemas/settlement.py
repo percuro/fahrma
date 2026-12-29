@@ -42,6 +42,8 @@ class TransferRead(BaseModel):
     amount_cents: int
     paid_at: dt.datetime | None = None
     settlement_id: int | None = None
+    # Mine to pay, and the other person left payment details (GET …/transfers/{id}/payout)
+    payout: bool = False
 
 
 class BalanceRead(BaseModel):

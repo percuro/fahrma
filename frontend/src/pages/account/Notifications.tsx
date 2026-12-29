@@ -105,7 +105,7 @@ function Reminders({ settings: saved, onChange }: RemindersProps) {
     setChosen(next);
     onChange(next, () => setChosen(null));
   };
-  const check = (key: 'reservation_reminder' | 'reservation_changes' | 'open_trip' | 'settlements', label: string) => (
+  const check = (key: 'reservation_reminder' | 'reservation_changes' | 'open_trip' | 'settlements' | 'entries' | 'car_due', label: string) => (
     <label className="check">
       <input type="checkbox" checked={settings[key]} onChange={(e) => change({ [key]: e.target.checked })} />
       {label}
@@ -131,6 +131,8 @@ function Reminders({ settings: saved, onChange }: RemindersProps) {
       {check('reservation_changes', n.changes)}
       {check('open_trip', n.openTrip)}
       {check('settlements', n.settlements)}
+      {check('entries', n.entries)}
+      {check('car_due', n.carDue)}
     </fieldset>
   );
 }
