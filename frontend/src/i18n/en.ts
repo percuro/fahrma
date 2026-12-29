@@ -773,6 +773,7 @@ export const en: Messages = {
       oidc: 'login at the provider',
       operator: 'operator API',
       token: 'keys for other apps',
+      connect_invite: 'invitations from another app',
     } as Record<string, string>,
     events: {
       'auth.login': (d: Params, provider: string) => (d.method === 'oidc' ? `Logged in with ${provider}` : 'Logged in'),
@@ -782,6 +783,7 @@ export const en: Messages = {
       'auth.rate_limited': () => 'Too many attempts – temporarily blocked',
       'auth.token_failed': () => 'Invalid key of another app',
       'token.created': (d: Params) => `Key “${s(d.label)}” created`,
+      'token.invited': (d: Params) => `Invitation made with the key “${s(d.label)}”`,
       'token.revoked': (d: Params) => `Key “${s(d.label)}” revoked`,
       'setup.failed': () => 'Wrong setup token',
       'account.created': () => 'Account created',

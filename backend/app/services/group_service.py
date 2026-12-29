@@ -206,7 +206,12 @@ def placeholder_of(ctx: GroupContext, user_id: int) -> User:
     return membership.user
 
 
-def create_invite(ctx: GroupContext, placeholder_user_id: int | None = None, email: str | None = None) -> dict:
+def create_invite(
+    ctx: GroupContext,
+    placeholder_user_id: int | None = None,
+    email: str | None = None,
+    valid_for: timedelta | None = None,
+) -> dict:
     """One-time link into the group: PUBLIC_URL/invite#<token> (the token never reaches server logs).
 
     With placeholder_user_id it is a personal link: whoever uses it becomes that member.
@@ -219,7 +224,7 @@ def create_invite(ctx: GroupContext, placeholder_user_id: int | None = None, ema
             delete(Invite).where(Invite.placeholder_user_id == placeholder_user_id, Invite.used_at.is_(None))
         )
     token = secrets.token_urlsafe(32)
-    expires_at = utcnow() + timedelta(days=get_invite_expiry_days())
+    expires_at = utcnow() + (valid_for or timedelta(days=get_invite_expiry_days()))
     invite = Invite(
         group_id=ctx.group.id,
         token_hash=AuthService.hash_token(token),
@@ -232,7 +237,7 @@ def create_invite(ctx: GroupContext, placeholder_user_id: int | None = None, ema
     ctx.db.flush()
     record(ctx, "invite", invite.id, "create", {"member": placeholder_user_id} if placeholder_user_id else None)
     ctx.db.commit()
-    return {"url": f"{get_public_url()}/invite#{token}", "expires_at": expires_at}
+    return {"url": f"{get_public_url()}/invite#{token}", "token": token, "expires_at": expires_at}
 
 
 def delete_group_data(db: Session, group_id: int) -> None:

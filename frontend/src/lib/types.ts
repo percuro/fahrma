@@ -507,7 +507,7 @@ export interface ApiKey {
   label: string;
   group_id: number;
   group_name: string;
-  scopes: ('read' | 'drive')[];
+  scopes: ('read' | 'drive' | 'invite')[];
   created_at: string;
   last_used_at: string | null;
   expires_at: string | null;

@@ -203,3 +203,28 @@ export async function axeViolations(page: Page, label: string): Promise<string[]
   const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return result.violations.map((v) => `${label}: ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`);
 }
+
+/** Set by CI (and local runs) when Dex runs next to the instance; see e2e/oidc/dex.yaml. */
+export const OIDC = process.env.E2E_OIDC === '1';
+
+/** Log in on Dex's own page; the browser then returns to fahrma. */
+export async function dexLogin(page: Page, email: string) {
+  await page.locator('#login').fill(email);
+  await page.locator('#password').fill('password');
+  await page.locator('#submit-login').click();
+}
+
+/**
+ * Both projects (chromium, webkit) run the same tests against the same Dex users:
+ * remove accounts that earlier runs linked, and the e2e account's own link.
+ */
+export async function forgetProviderAccounts(admin: APIRequestContext) {
+  const me = (await (await admin.get('/api/v1/auth/me')).json()) as { id: number };
+  const users = (await (await admin.get('/api/v1/admin/users')).json()) as { id: number; oidc_linked?: boolean }[];
+  for (const user of users.filter((u) => u.oidc_linked)) {
+    const response = user.id === me.id
+      ? await admin.delete('/api/v1/account/oidc', { data: { password: process.env.E2E_PASSWORD ?? 'e2e-password-123' } })
+      : await admin.delete(`/api/v1/admin/users/${user.id}`);
+    expect(response.status(), await response.text()).toBe(204);
+  }
+}

@@ -781,6 +781,7 @@ export const de = {
       oidc: 'Anmeldung beim Anbieter',
       operator: 'Betreiber-API',
       token: 'Schlüssel für andere Apps',
+      connect_invite: 'Einladungen über eine andere App',
     } as Record<string, string>,
     events: {
       'auth.login': (d: Params, provider: string) => (d.method === 'oidc' ? `Angemeldet mit ${provider}` : 'Angemeldet'),
@@ -790,6 +791,7 @@ export const de = {
       'auth.rate_limited': () => 'Zu viele Versuche – vorübergehend gesperrt',
       'auth.token_failed': () => 'Ungültiger Schlüssel einer anderen App',
       'token.created': (d: Params) => `Schlüssel „${s(d.label)}“ erstellt`,
+      'token.invited': (d: Params) => `Einladung über den Schlüssel „${s(d.label)}“ erstellt`,
       'token.revoked': (d: Params) => `Schlüssel „${s(d.label)}“ widerrufen`,
       'setup.failed': () => 'Falscher Einrichtungs-Code',
       'account.created': () => 'Zugang erstellt',

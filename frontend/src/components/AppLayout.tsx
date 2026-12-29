@@ -22,11 +22,14 @@ import { removeUserDrafts } from '../lib/outbox';
 import { discardUserPhotos } from '../lib/photo-outbox';
 import { unsubscribeLocally } from '../lib/push';
 import { CalendarIcon, ChevronLeftIcon, HomeIcon, ListIcon, ScaleIcon, UserIcon, UsersIcon } from './Icons';
+import { CONNECT_PATH, connectRequest } from '../lib/connect';
 import { openedFromHome } from '../lib/entry';
 import { BrandMark } from './BrandMark';
 
 // Shown once in the life of an instance, before its first account: its own chunk
 const SetupPage = lazy(() => loadChunk(() => import('../pages/SetupPage')).then((m) => ({ default: m.SetupPage })));
+// …and once per person, when the overview invited them
+const JoinConnectPage = lazy(() => loadChunk(() => import('../pages/JoinConnectPage')).then((m) => ({ default: m.JoinConnectPage })));
 
 export function AppLayout() {
   const me = useMe();
@@ -117,11 +120,13 @@ function LoginOverlay({ children }: { children: ReactNode }) {
 /** Login, or the first-run setup while the instance has no account yet. */
 function SignedOut({ via }: { via: boolean }) {
   const setup = useSetupStatus();
+  const { pathname } = useLocation();
   if (setup.isPending) return <main className="center"><Loading /></main>;
-  if (setup.data?.needed) {
+  const joining = pathname === CONNECT_PATH && !!connectRequest()?.invite;
+  if (setup.data?.needed || joining) {
     return (
-      <Suspense fallback={<Loading />}>
-        <SetupPage />
+      <Suspense fallback={<main className="center"><Loading /></main>}>
+        {setup.data?.needed ? <SetupPage /> : <JoinConnectPage />}
       </Suspense>
     );
   }

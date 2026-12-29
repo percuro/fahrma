@@ -64,8 +64,8 @@ class TokenTest(GroupSetupMixin, unittest.TestCase):
     def test_only_listed_routes_are_reachable_with_a_key(self):
         token = self.make()
         with self.env.SessionLocal() as db:
-            # Only a connection gets it (tests/test_connect.py)
-            db.get(ApiToken, token["id"]).scopes = "read,drive"
+            # Only a connection gets these (tests/test_connect.py)
+            db.get(ApiToken, token["id"]).scopes = "read,drive,invite"
             db.commit()
         values = {"group_id": self.gid}
         anonymous = self.env.client(None)

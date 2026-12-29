@@ -1,5 +1,6 @@
 """Keys for other apps: a bearer key that reads one group's day for its owner and, with the scope
-"drive", reserves its cars, sets off and comes back; nothing else.
+"drive", reserves its cars, sets off and comes back, with "invite" makes a one-time link into the
+group; nothing else.
 
 Deny by default: a key only reaches the routes in TOKEN_ROUTES, with the scope given there, and
 only in its own group. Account, group settings, keys and administration are never
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 from starlette.routing import compile_path
 
 from app.errors import AppError
-from app.models.api_token import SCOPE_DRIVE, SCOPE_READ, SCOPES, ApiToken
+from app.models.api_token import SCOPE_DRIVE, SCOPE_INVITE, SCOPE_READ, SCOPES, ApiToken
 from app.models.group import Membership
 from app.models.user import User
 from app.services import security_log
@@ -45,6 +46,8 @@ TOKEN_ROUTES: dict[tuple[str, str], str] = {
     ("DELETE", "/v1/groups/{group_id}/reservations/{reservation_id}"): SCOPE_DRIVE,
     ("POST", "/v1/groups/{group_id}/trips"): SCOPE_DRIVE,
     ("POST", "/v1/groups/{group_id}/trips/{trip_id}/finish"): SCOPE_DRIVE,
+    # Only as long as the key's owner may invite here themselves (connect_service.invite)
+    ("POST", "/v1/connect/invitations"): SCOPE_INVITE,
     # A key can end itself: the overview does it when the person disconnects there
     ("DELETE", "/v1/connect/token"): ANY_SCOPE,
 }
