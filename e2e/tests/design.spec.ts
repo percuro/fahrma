@@ -73,7 +73,7 @@ test('the window title follows the page, the navigation follows the width', asyn
   await open(page, trip);
   await expect(page).toHaveTitle('Neue Fahrt · fahrma');
 
-  const navigation = page.getByRole('navigation', { name: 'Bereiche' });
+  const navigation = page.getByRole('navigation', { name: 'Seiten' });
   const position = () => navigation.evaluate((element) => getComputedStyle(element).position);
   // Phone and tablet: at the bottom, within reach of the thumb; wide window: in the top bar
   await page.setViewportSize({ width: 390, height: 844 });

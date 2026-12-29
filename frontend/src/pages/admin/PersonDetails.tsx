@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CopyField } from '../../components/CopyField';
+import { APP_NAME } from '../../app/brand';
+import { ShareLink } from '../../components/ShareLink';
 import { useFeedback } from '../../components/feedback-context';
 import { KeyIcon, LinkIcon, LockIcon, MailIcon, SlidersIcon, TrashIcon } from '../../components/Icons';
 import { SettingRow } from '../../components/SettingRow';
@@ -94,7 +95,7 @@ function PersonActions({ user, onGone }: { user: AdminUser; onGone: () => void }
           <p className="m-0" role="status">
             {reset.data.email_sent && user.email ? a.resetSent(user.username, user.email) : a.resetCreated(user.username)}
           </p>
-          <CopyField key={reset.data.url} value={reset.data.url} label={a.link} copy={t.common.copy} copied={t.common.copied} />
+          <ShareLink url={reset.data.url} label={a.link} title={APP_NAME} words={t.common.link} />
         </div>
       )}
       {error && <p className="error" role="alert">{errorText(error)}</p>}

@@ -5,6 +5,8 @@
 - **One invitation for all apps:** an admin of a group who connects vorzimma can let it invite others into this group. Whoever gets an invitation in vorzimma then comes to a single page here: it says which group it is and what vorzimma may do, makes the account and connects, in one go. Before, that was a link of its own, an account and connecting, one after the other. See [docs/api.md](docs/api.md#inviting-somebody-from-there).
 - **An invitation with an account that is there:** opened with the login provider, a link into a group no longer says that this login already belongs to an account; it joins with that account.
 - After logging in with the provider, the page that was asked for opens, not always the start page.
+- **The same words in all apps of the household,** and one way to share a link, as a QR code too.
+- **What stays until 2.0** is written down in [docs/api.md](docs/api.md#stability): what other apps read with a key, how a start page connects, the settings, the data.
 - No migration.
 
 ## 0.20.1 – 2026-12-28

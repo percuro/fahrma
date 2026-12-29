@@ -34,10 +34,18 @@ export const de = {
     close: 'Schließen',
     copy: 'Kopieren',
     copied: 'Kopiert',
+    link: {
+      share: 'Teilen',
+      copy: 'Kopieren',
+      copied: 'Kopiert',
+      code: 'QR-Code zeigen',
+      hideCode: 'QR-Code ausblenden',
+      codeHint: 'Mit der Kamera des anderen Handys öffnen.',
+    },
     done: 'Fertig',
   },
   nav: {
-    areas: 'Bereiche',
+    areas: 'Seiten',
     skip: 'Zum Inhalt',
     overview: 'Übersicht',
     history: 'Verlauf',
@@ -106,7 +114,7 @@ export const de = {
     titleFor: (group: string) => `Einladung zu „${group}“`,
     invalid: 'Diese Einladung ist ungültig oder abgelaufen. Bitte um einen neuen Link.',
     joinQuestion: (name: string, group: string) =>
-      `Hallo ${name}, möchtest du der Fahrgemeinschaft „${group}“ beitreten?`,
+      `Hallo ${name}, möchtest du der Gruppe „${group}“ beitreten?`,
     join: 'Beitreten',
     createAccount: 'Lege deinen Zugang an.',
     displayName: 'Dein Name (sehen die anderen)',
@@ -139,7 +147,7 @@ export const de = {
   },
   register: {
     title: 'Registrieren',
-    intro: 'Lege einen Zugang an. Danach kannst du eine Fahrgemeinschaft anlegen oder einem Einladungslink folgen.',
+    intro: 'Lege einen Zugang an. Danach kannst du eine Gruppe anlegen oder einem Einladungslink folgen.',
     acceptTerms: 'Ich akzeptiere die',
     terms: 'Nutzungsbedingungen',
     submit: 'Zugang anlegen',
@@ -157,16 +165,16 @@ export const de = {
   start: {
     welcome: 'Willkommen',
     intro:
-      'Du bist noch in keiner Fahrgemeinschaft. Lege eine an und lade die anderen per Link ein – oder öffne den Einladungslink, den du bekommen hast.',
-    groupName: 'Name der Fahrgemeinschaft',
+      'Du bist noch in keiner Gruppe. Lege eine an und lade die anderen per Link ein – oder öffne den Einladungslink, den du bekommen hast.',
+    groupName: 'Name der Gruppe',
     groupNamePlaceholder: 'z. B. Unser Golf',
     create: 'Anlegen',
-    importGroup: 'Fahrgemeinschaft von einer anderen Instanz übernehmen',
+    importGroup: 'Gruppe von einer anderen Instanz übernehmen',
   },
   import: {
-    title: 'Fahrgemeinschaft übernehmen',
+    title: 'Gruppe übernehmen',
     intro: (app: string) =>
-      `Holt eine Fahrgemeinschaft von einer anderen ${app}-Instanz herüber – mit allen Autos, Einträgen und Abrechnungen. Die Datei bekommst du dort unter Gruppe → Daten herunterladen → „Vollständig als JSON“.`,
+      `Holt eine Gruppe von einer anderen ${app}-Instanz herüber – mit allen Autos, Einträgen und Abrechnungen. Die Datei bekommst du dort unter Gruppe → Daten herunterladen → „Vollständig als JSON“.`,
     file: 'Exportdatei (JSON)',
     checking: 'Datei wird geprüft …',
     counts: (cars: number, trips: number, fuel: number, expenses: number, settlements: number) =>
@@ -175,10 +183,10 @@ export const de = {
     exported: (date: string) => `exportiert am ${date}`,
     whoAreYou: 'Wer davon bist du?',
     whoHint:
-      'Du verwaltest die neue Fahrgemeinschaft. Alle anderen werden zu Personen ohne Zugang; mit einem persönlichen Link übernehmen sie später ihren Platz.',
+      'Du verwaltest die neue Gruppe. Alle anderen werden zu Personen ohne Zugang; mit einem persönlichen Link übernehmen sie später ihren Platz.',
     submit: 'Übernehmen',
     importing: 'Wird übernommen …',
-    done: 'Fahrgemeinschaft übernommen',
+    done: 'Gruppe übernommen',
     receiptsLeft: (n: number) =>
       n === 1
         ? 'Ein Belegfoto bleibt auf der alten Instanz; du bekommst es dort als ZIP (Gruppe → Daten herunterladen).'
@@ -420,8 +428,6 @@ export const de = {
     createInvite: 'Einladungslink erstellen',
     inviteLink: 'Einladungslink',
     shareTitle: (app: string) => `Einladung zu ${app}`,
-    share: 'Teilen / kopieren',
-    copied: 'Kopiert',
     newLink: 'Neuer Link',
     validUntil: (date: string) => `gültig bis ${date}`,
     sendTo: 'Auch per E-Mail schicken an (optional)',
@@ -438,7 +444,7 @@ export const de = {
     add: 'Hinzufügen',
     cars: 'Autos',
     current: (km: string) => `aktuell ${km}`,
-    archived: 'stillgelegt',
+    archived: 'archiviert',
     noCars: 'Noch kein Auto.',
     addCar: 'Auto hinzufügen',
     plan: 'Tarif',
@@ -449,12 +455,12 @@ export const de = {
     planReceipts: 'Speicher für Belege',
     planUnlimited: 'unbegrenzt',
     planFull: 'voll',
-    planHint: 'Stillgelegte Autos und ausgetretene Personen zählen nicht.',
+    planHint: 'Archivierte Autos und ausgetretene Personen zählen nicht.',
     planChange: 'Tarif ändern',
     planChangeHint: 'Öffnet die Seite des Betreibers zu den Tarifen.',
     planAdminsOnly: 'Den Tarif ändern die Admins der Gruppe.',
     settings: 'Einstellungen der Gruppe',
-    rename: 'Name der Fahrgemeinschaft',
+    rename: 'Name der Gruppe',
     currency: 'Währung',
     currencyLocked: 'Lässt sich nur ändern, solange es noch keine Beträge gibt.',
     timezone: 'Zeitzone',
@@ -506,7 +512,7 @@ export const de = {
     inviteShort: 'Mit einem Link',
     inviteTitle: 'Wer soll dazukommen?',
     linkReady: 'Der Link ist fertig,',
-    nameTitle: 'Wie heißt eure Fahrgemeinschaft?',
+    nameTitle: 'Wie heißt eure Gruppe?',
     timezoneTitle: 'In welcher Zeitzone fahrt ihr?',
     dataTitle: 'Alles zum Mitnehmen',
     dataShort: 'Einträge, Abrechnungen und Belege',
@@ -529,7 +535,7 @@ export const de = {
     energy: 'Antrieb',
     combustion: 'Verbrenner (Liter)',
     electric: 'Elektro (kWh)',
-    archived: 'Stillgelegt (nicht mehr auswählbar)',
+    archived: 'Archiviert (nicht mehr auswählbar)',
   },
   profile: {
     title: 'Profil',
@@ -552,8 +558,8 @@ export const de = {
     appearances: { auto: 'Wie das Gerät', light: 'Hell', dark: 'Dunkel' },
     groupAdmin: 'Du verwaltest sie',
     groupMember: 'Du bist Mitglied',
-    firstGroupName: 'Fahrgemeinschaft anlegen',
-    newGroupName: 'Weitere Fahrgemeinschaft',
+    firstGroupName: 'Gruppe anlegen',
+    newGroupName: 'Weitere Gruppe',
     newGroupTitle: 'Wie soll sie heißen?',
     newGroupText: 'Danach lädst du die anderen per Link ein.',
     importGroup: 'Aus einem Export übernehmen',
@@ -590,7 +596,7 @@ export const de = {
     deleteTitle: 'Zugang löschen',
     deleteQuestion: 'Deinen Zugang löschen?',
     deleteIntro:
-      'Dein Login, deine Geräte und dein Name werden gelöscht. Deine Fahrten und Zahlungen bleiben in den Gruppen unter einem anonymen Namen, damit die Salden der anderen stimmen.',
+      'Deine Anmeldung, deine Geräte und dein Name werden gelöscht. Deine Fahrten und Zahlungen bleiben in den Gruppen unter einem anonymen Namen, damit die Salden der anderen stimmen.',
     deleteGroups: (names: string) => `Diese Gruppen haben sonst niemanden und werden ganz gelöscht: ${names}.`,
     deleteHandover: (group: string, name: string) => `In „${group}“ übernimmt ${name} die Verwaltung.`,
     deleteConfirmPassword: 'Zur Bestätigung dein Passwort',
@@ -638,7 +644,7 @@ export const de = {
     passwordRemoved: (provider: string) => `Passwort entfernt. Du meldest dich jetzt nur noch mit ${provider} an.`,
   },
   notifications: {
-    title: 'Benachrichtigungen',
+    title: 'Mitteilungen',
     thisDevice: 'Auf diesem Gerät',
     thisDeviceHint: 'Erinnerungen kommen als Mitteilung, auch wenn die App geschlossen ist.',
     otherDevices: (n: number) => (n === 1 ? 'Ein anderes Gerät bekommt sie.' : `${n} andere Geräte bekommen sie.`),
@@ -828,7 +834,7 @@ export const de = {
     too_many_attempts: () => 'Zu viele fehlgeschlagene Versuche. Bitte später erneut versuchen.',
     username_missing: () => 'Der Benutzername fehlt.',
     username_taken: () => 'Diesen Benutzernamen gibt es schon.',
-    user_not_found: () => 'Benutzer nicht gefunden.',
+    user_not_found: () => 'Person nicht gefunden.',
     password_too_short: (p: Params) => `Das Passwort braucht mindestens ${s(p.min_length ?? 12)} Zeichen.`,
     setup_done: () => 'Die Einrichtung ist bereits abgeschlossen.',
     setup_token_invalid: () => 'Das Setup-Token ist falsch.',
@@ -853,10 +859,10 @@ export const de = {
     invalid_local_time: (p: Params) => `${s(p.time)} gibt es wegen der Zeitumstellung nicht.`,
     invalid_range: () => 'Ungültiger Zeitraum.',
     range_too_long: (p: Params) => `Höchstens ${s(p.max_days)} Tage auf einmal.`,
-    push_disabled: () => 'Benachrichtigungen sind auf dieser Instanz ausgeschaltet.',
-    push_service_unknown: () => 'Der Benachrichtigungsdienst dieses Browsers ist auf dieser Instanz nicht zugelassen.',
+    push_disabled: () => 'Mitteilungen sind auf dieser Instanz ausgeschaltet.',
+    push_service_unknown: () => 'Der Mitteilungsdienst dieses Browsers ist auf dieser Instanz nicht zugelassen.',
     push_subscription_invalid: () => 'Der Browser hat ungültige Schlüssel geliefert.',
-    push_not_subscribed: () => 'Dieses Gerät bekommt noch keine Benachrichtigungen.',
+    push_not_subscribed: () => 'Dieses Gerät bekommt noch keine Mitteilungen.',
     car_start_after_trips: (p: Params) => `Es gibt schon Fahrten ab ${s(p.km)}.`,
     invalid_idempotency_key: () => 'Ungültige Kennung des Entwurfs.',
     idempotency_key_reused: () => 'Diese Kennung wurde schon für einen anderen Eintrag verwendet.',
@@ -899,13 +905,13 @@ export const de = {
     invitation_not_found: () => 'Einladung nicht gefunden.',
     member_deleted: () => 'Dieser Zugang wurde gelöscht.',
     group_name_mismatch: () => 'Der Name stimmt nicht mit der Gruppe überein.',
-    import_invalid: (p: Params) => `Die Datei ist kein gültiger Export einer Fahrgemeinschaft (Stelle: ${s(p.where)}).`,
+    import_invalid: (p: Params) => `Die Datei ist kein gültiger Export einer Gruppe (Stelle: ${s(p.where)}).`,
     import_format: (p: Params) =>
-      `Das ist kein Export einer Fahrgemeinschaft (erwartet ${s(p.expected)}${p.found ? `, gefunden ${s(p.found)}` : ''}).`,
+      `Das ist kein Export einer Gruppe (erwartet ${s(p.expected)}${p.found ? `, gefunden ${s(p.found)}` : ''}).`,
     import_too_large: (p: Params) => `Die Datei ist zu groß (höchstens ${s(p.max_mb)} MB).`,
     import_member_invalid: () => 'Bitte wähle aus, wer du bist – eine aktive Person aus der Datei.',
     already_in_group: () =>
-      'Du bist schon in dieser Fahrgemeinschaft. Dieser persönliche Link ist für jemand anderen gedacht.',
+      'Du bist schon in dieser Gruppe. Dieser persönliche Link ist für jemand anderen gedacht.',
     member_inactive: () => 'Nimm die Person zuerst wieder auf.',
     member_has_account: () => 'Personen mit Zugang wählen ihren Namen selbst.',
     mail_disabled: () => 'Auf dieser Instanz ist kein E-Mail-Versand eingerichtet.',
@@ -917,9 +923,9 @@ export const de = {
         return `Der Speicher für Belege ist voll (${s(p.max)} MB${p.plan ? ' im Tarif der Gruppe' : ''}). Lösche alte Fotos${p.plan ? ' oder lass die Admins der Gruppe den Tarif ändern' : ''}.`;
       }
       const what: Record<string, string> = {
-        groups_per_user: 'Fahrgemeinschaften pro Person',
-        members_per_group: 'Mitglieder pro Fahrgemeinschaft',
-        cars_per_group: 'Autos pro Fahrgemeinschaft',
+        groups_per_user: 'Gruppen pro Person',
+        members_per_group: 'Mitglieder pro Gruppe',
+        cars_per_group: 'Autos pro Gruppe',
       };
       if (p.plan) {
         return `Der Tarif der Gruppe erlaubt höchstens ${s(p.max)} ${what[s(p.limit)] ?? ''}. Die Admins der Gruppe können den Tarif auf der Gruppenseite ändern.`.replace(/ {2,}/g, ' ');

@@ -22,7 +22,7 @@ test('reserve a car, see the clash, change and cancel it', async ({ page, reques
   expect(omas.status(), await omas.text()).toBe(201);
 
   await page.goto(`/g/${group.id}`);
-  await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Kalender' }).click();
+  await page.getByRole('navigation', { name: 'Seiten' }).getByRole('link', { name: 'Kalender' }).click();
   await expect(page.getByRole('heading', { name: 'Kalender' })).toBeVisible();
 
   // A new reservation

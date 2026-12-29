@@ -16,7 +16,7 @@ test('switch the interface to English and back', async ({ page, request }) => {
 
   await page.goto(`/g/${group.id}`);
   await expect(page.getByRole('link', { name: 'Trip', exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Pages' })).toBeVisible();
 
   await page.goto('/profile');
   await (await openSetting(page, /^Language/)).getByRole('radio', { name: 'Same as the browser' }).click();

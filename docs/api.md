@@ -102,7 +102,19 @@ At most 20 links a day for each key. It stops working as soon as the owner of th
 
 ## Stability
 
-`GET /health`, `GET …/today` and `GET …/days` are stable: fields are only added, never removed or changed, and a test compares them with the release that introduced them on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it, except for the addresses of **drive**, `POST /connect/invitations` and `DELETE /connect/token`: they are there for vorzimma, which keeps up with them, and may still change. With a key, `POST …/trips` only begins a trip: with an `end_km` or with payments from passengers (`external`) it answers 403 `token_not_allowed`.
+From 1.0 on, fahrma follows [Semantic Versioning](https://semver.org/) for everything you can build on. **Stable until 2.0** are:
+
+- **What other apps read with a key:** `GET /api/v1/groups/{id}/today`, `…/days` and `…/drive`, how [vorzimma is connected](#connecting-vorzimma) and lets others in (`POST` and `DELETE /api/v1/connect/token`, `POST /api/v1/connect/invitations`), and `GET /api/health`. They are marked `x-stability: stable` in the API description.
+- **The error format and the codes** [below](#errors).
+- **The settings** in [configuration](configuration.md): names, meaning and defaults.
+- **The exports:** the JSON documents name their format, `fahrma-group/1` for a group and `fahrma-account/1` for your own data, and only get new fields; the CSV table keeps its columns in their order.
+- **The data volume:** every 1.x starts on the data of an earlier one, also of a 0.x, and migrates it.
+
+Within 1.x nothing of this is removed or renamed, no request field becomes required, no limit becomes stricter and no field that always had a value becomes null. What may be added: operations, optional request fields, response fields, error codes and values of an enum (another category, for example). So **ignore fields and values you do not know** instead of failing on them. A test in every build compares the stable API with the one of 1.0.0.
+
+**Internal** are all other operations under `/api/v1`, also the [operator API](operator-api.md). They may change in any release. A key cannot reach them, except for what **drive** lets vorzimma do beyond reading: the `reservations` and `trips` of the group are the same operations the web app uses, so they may change too; vorzimma keeps up with them. With a key, `POST …/trips` only begins a trip: with an `end_km` or with payments from passengers (`external`) it answers 403 `token_not_allowed`.
+
+**Not part of the promise** are the texts for people (`message`).
 
 ## Errors
 

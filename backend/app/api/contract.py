@@ -1,9 +1,9 @@
 """The stable part of the API and the check that it is kept.
 
-Stable are what other apps use with a key: the group's day and the health check. Everything
-else under /v1 serves the web app and may change in any release, also what only the household's
-overview uses once it is connected (connect_service). The OpenAPI document marks every
-operation with `x-stability`.
+Stable is what other apps use with a key (the group's day and who has the cars), how a start page
+gets its key, invites and gives the key back, and the health check. Everything else under /v1 serves
+the web app and may change in any release, also the reservations and trips that a connected start
+page writes through the same routes. The OpenAPI document marks every operation with `x-stability`.
 
 `breaking_changes(baseline, current)` compares two stable schemas (see `stable_schema`). Additions
 are fine: new operations, new optional request fields, new response fields, new enum values. It
@@ -22,6 +22,11 @@ STABLE_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/health"),
         ("GET", "/v1/groups/{group_id}/today"),
         ("GET", "/v1/groups/{group_id}/days"),
+        # Between the servers of two apps, which are not updated on the same day
+        ("GET", "/v1/groups/{group_id}/drive"),
+        ("POST", "/v1/connect/token"),
+        ("DELETE", "/v1/connect/token"),
+        ("POST", "/v1/connect/invitations"),
     }
 )
 # Reachable with a key, but not frozen (see above)

@@ -21,7 +21,7 @@ test('two people: trip, fuel, settle and mark the transfer as paid', async ({ pa
   await expect(page.getByRole('heading', { level: 1, name: group.name })).toBeVisible();
 
   // Settle: the admin owes Sam the full 60 €
-  await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Abrechnung' }).click();
+  await page.getByRole('navigation', { name: 'Seiten' }).getByRole('link', { name: 'Abrechnung' }).click();
   await expect(page.getByRole('cell', { name: /0,300.*\/km/ })).toBeVisible();
   await page.getByRole('button', { name: 'Jetzt abrechnen' }).click();
   await confirmDialog(page, 'Jetzt abrechnen');

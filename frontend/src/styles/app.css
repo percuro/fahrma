@@ -62,7 +62,7 @@ body::before {
 .row-end { display: grid; justify-items: end; gap: 2px; flex: none; }
 .field > .hint { font-weight: 400; }
 .chips + .hint { margin: var(--space-2) 0 0; }
-summary.link-button, .card.login .link-button { padding-left: 0; }
+.card.login .link-button { padding-left: 0; }
 th, td { border-bottom-color: var(--hair); }
 .share { min-width: 3rem; text-align: right; }
 
