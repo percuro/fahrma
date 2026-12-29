@@ -39,6 +39,12 @@ export async function today(request: APIRequestContext): Promise<string> {
   return ((await response.json()) as { today: string }).today;
 }
 
+export function tomorrow(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
 export const OTHER_PASSWORD = 'e2e-password-456';
 
 /** A one-time link of the group (PUBLIC_URL/invite#<token>). */

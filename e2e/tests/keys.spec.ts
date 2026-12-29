@@ -1,11 +1,5 @@
 import { expect, request as newRequest, test } from '@playwright/test';
-import { axeViolations, confirmDialog, createGroupWithCar, openSetting, today, uniqueName } from './helpers';
-
-function tomorrow(iso: string): string {
-  const date = new Date(`${iso}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + 1);
-  return date.toISOString().slice(0, 10);
-}
+import { axeViolations, confirmDialog, createGroupWithCar, openSetting, today, tomorrow, uniqueName } from './helpers';
 
 test('a key for another app reads the car of today and tomorrow and the own balance, nothing after it is revoked', async ({ page, request, baseURL }) => {
   const { group, car, me } = await createGroupWithCar(request);

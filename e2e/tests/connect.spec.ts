@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, request as newRequest, test, type Page } from '@playwright/test';
-import { axeViolations, createGroupWithCar, today } from './helpers';
+import { axeViolations, createGroupWithCar, today, tomorrow } from './helpers';
 
 // VORZIMMA_URL of the E2E instance (local.sh); nothing answers there, the browser only goes there
 const HOME = 'https://home.example.org';
@@ -48,9 +48,11 @@ test('the overview is connected once and may then reserve the car', async ({ pag
   const base = `/api/v1/groups/${group.id}`;
   const drive = (await (await server.get(`${base}/drive`, { headers })).json()) as { today: string; cars: { id: number; last_km: number }[] };
   expect(drive).toMatchObject({ today: await today(request), cars: [{ id: car.id, last_km: 10000 }] });
+  // Tomorrow: late in the evening a reservation of today is over already
+  const day = tomorrow(drive.today);
   const reservation = await server.post(`${base}/reservations`, {
     headers,
-    data: { car_id: car.id, user_id: me, starts_at: `${drive.today}T20:00`, ends_at: `${drive.today}T23:00`, note: 'Kino' },
+    data: { car_id: car.id, user_id: me, starts_at: `${day}T20:00`, ends_at: `${day}T23:00`, note: 'Kino' },
   });
   expect(reservation.status(), await reservation.text()).toBe(201);
   const { id } = (await reservation.json()) as { id: number };
@@ -63,6 +65,23 @@ test('the overview is connected once and may then reserve the car', async ({ pag
   expect((await server.delete('/api/v1/connect/token', { headers })).status()).toBe(204);
   expect((await server.get(`/api/v1/groups/${group.id}/today`, { headers })).status()).toBe(401);
   await server.dispose();
+});
+
+test('a group made since the last visit is found', async ({ page, request }) => {
+  // What this device remembers is from before: an account without a group
+  await page.route('**/api/v1/auth/me', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), groups: [] } });
+  });
+  await page.goto('/profile');
+  const kept = () => page.evaluate(() => localStorage.getItem('fahrma:cache') ?? '');
+  await expect.poll(kept).toContain('"groups":[]');
+  await page.unroute('**/api/v1/auth/me');
+  await createGroupWithCar(request);
+
+  await page.goto(ask('read').address);
+  const back = await wayBack(page, () => page.getByRole('button', { name: 'Verbinden' }).click());
+  expect(back.get('code')).toBeTruthy();
 });
 
 test('declining goes back without a code', async ({ page, request }) => {
