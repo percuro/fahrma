@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.car_date import CarDateRead
+
 ENERGY_UNIT_PATTERN = r"^(l|kWh)$"
 
 
@@ -29,3 +31,5 @@ class CarRead(BaseModel):
     archived: bool
     last_km: int
     open_trip_id: int | None
+    # Inspection, service, tyres …: the most urgent first
+    dates: list[CarDateRead] = []

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createGroupWithCar, groupInvite } from './helpers';
+import { anonymousPage, createGroupWithCar, groupInvite, openMore } from './helpers';
 
 test('start a trip now and finish it later from the overview', async ({ page, request }) => {
   const { group } = await createGroupWithCar(request);
@@ -12,6 +12,7 @@ test('start a trip now and finish it later from the overview', async ({ page, re
   await running.getByLabel('km-Stand jetzt').fill('10042');
   await running.getByRole('button', { name: /Fahrt beenden \(42 km\)/ }).click();
   await expect(running).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Seiten' }).getByRole('link', { name: 'Verlauf' }).click();
   await expect(page.getByRole('link', { name: /10\.000 – 10\.042|42 km/ }).first()).toBeVisible();
 });
 
@@ -46,21 +47,25 @@ test('paths of earlier versions redirect', async ({ page, request }) => {
   await expect(page.getByRole('tab', { name: 'Tanken/Laden' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('invitation links with the token in the path still work', async ({ page, request }) => {
+test('invitation links with the token in the path still work', async ({ browser, request }) => {
   const { group } = await createGroupWithCar(request);
   const invite = await groupInvite(request, group.id);
   const token = invite.url.split('#')[1];
+  // Whoever is in the group already is led there instead
+  const { context, page } = await anonymousPage(browser);
   for (const path of [`/einladung/${token}`, `/invite/${token}`]) {
     await page.goto(path);
     await expect(page).toHaveURL(new RegExp(`/invite#${token}$`));
-    await expect(page.getByRole('heading', { name: 'Einladung' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: `Einladung zu „${group.name}“` })).toBeVisible();
   }
+  await context.close();
 });
 
 test('an expired session keeps the input: log in again and save', async ({ page, request, context }) => {
   const { group } = await createGroupWithCar(request);
   await page.goto(`/g/${group.id}/trip/new`);
   await page.getByLabel('km-Stand Ende').fill('10077');
+  await openMore(page);
   await page.getByLabel(/Notiz/).fill('kept after login');
   const cookies = await context.cookies();
   await context.clearCookies();
@@ -74,7 +79,7 @@ test('an expired session keeps the input: log in again and save', async ({ page,
   await expect(page.getByLabel('km-Stand Ende')).toHaveValue('10077');
   await expect(page.getByLabel(/Notiz/)).toHaveValue('kept after login');
   await page.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: group.name })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: group.name, exact: true })).toBeVisible();
   // The stored session of the other tests stays valid
   await context.addCookies(cookies);
 });

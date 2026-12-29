@@ -188,6 +188,7 @@ class SettlementFlowTests(GroupSetupMixin, unittest.TestCase):
                     "amount_cents": 3500,
                     "paid_at": None,
                     "settlement_id": None,
+                    "payout": False,
                 }
             ],
         )

@@ -27,6 +27,8 @@ class OidcRedirect(BaseModel):
 
 class InvitationOidcStart(BaseModel):
     token: str = Field(min_length=1, max_length=200)
+    # Link into a group: the place to take over
+    member_id: int | None = None
     # New account (group link, personal link, instance invitation); not for a password reset
     username: str | None = Field(default=None, max_length=80)
     display_name: str | None = Field(default=None, max_length=80)

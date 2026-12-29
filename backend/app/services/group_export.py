@@ -13,6 +13,7 @@ from sqlalchemy import select
 from app import __version__
 from app.models.audit import AuditEntry
 from app.models.car import Car
+from app.models.car_date import CarDate
 from app.models.expense import Expense
 from app.models.fuel import FuelEntry
 from app.models.group import Membership
@@ -73,6 +74,7 @@ def export_group(ctx: GroupContext) -> dict:
             for membership, user in members
         ],
         "cars": rows(select(Car).where(Car.group_id == group_id).order_by(Car.id)),
+        "car_dates": rows(select(CarDate).where(CarDate.group_id == group_id).order_by(CarDate.id)),
         "trips": rows(select(Trip).where(Trip.group_id == group_id).order_by(Trip.id)),
         "trip_shares": rows(select(TripShare).where(TripShare.trip_id.in_(trip_ids)).order_by(TripShare.id)),
         "trip_external_payments": rows(

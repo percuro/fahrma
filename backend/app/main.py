@@ -17,6 +17,7 @@ from app.api.routers.meta import router as meta_router
 from app.api.routers.notifications import router as notifications_router
 from app.api.routers.oidc import router as oidc_router
 from app.api.routers.operator import router as operator_router
+from app.api.routers.payout import router as payout_router
 from app.api.routers.receipts import router as receipts_router
 from app.api.routers.reservations import router as reservations_router
 from app.api.routers.settlements import router as settlements_router
@@ -52,6 +53,7 @@ app.include_router(invitations_router, prefix="/v1/invites", tags=["invitations"
 app.include_router(connect_router, prefix="/v1/connect", tags=["connect"])
 protected = [Depends(require_user)]
 app.include_router(account_router, prefix="/v1/account", tags=["account"], dependencies=protected)
+app.include_router(payout_router, prefix="/v1/account", tags=["account"], dependencies=protected)
 app.include_router(notifications_router, prefix="/v1/account", tags=["notifications"], dependencies=protected)
 app.include_router(admin_router, prefix="/v1/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 # Bearer token instead of a login; exempt from the CSRF check (see app.middleware.csrf)

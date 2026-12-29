@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { createGroupWithCar, joinByInvite, today } from './helpers';
 
-// The start page: what the car is doing now, the quick actions and the tiles.
+// The start page: what the car is doing now, the quick actions and what else there is at a glance.
 
 const carNow = (page: Page) => page.getByRole('region', { name: 'Das Auto jetzt' });
 const HOUR = 3_600_000;
@@ -66,11 +66,11 @@ test("someone else's trip asks for a tap before the field that ends it", async (
   await carNow(sam.page).getByRole('button', { name: 'Fahrt beenden (20 km)' }).click();
   await expect(carNow(sam.page)).toContainText('Frei');
   await sam.context.close();
-  await page.goto(`/g/${group.id}`);
-  await expect(page.getByRole('region', { name: /^Im / })).toContainText('20 km');
+  await page.goto(`/g/${group.id}/stats`);
+  await expect(page.locator('.stats')).toContainText('20 km');
 });
 
-test('the tiles: the kilometres of the month and only the own balance', async ({ page, request, browser }) => {
+test('at a glance: only the own balance, one tap away from everyone\'s', async ({ page, request, browser }) => {
   const { group, car, me } = await createGroupWithCar(request);
   const sam = await joinByInvite(browser, request, group.id, 'Sam');
   const base = `/api/v1/groups/${group.id}`;
@@ -81,16 +81,16 @@ test('the tiles: the kilometres of the month and only the own balance', async ({
   expect((await request.post(`${base}/fuel`, { data: { car_id: car.id, date: day, amount_cents: 6000, paid_by_user_id: samId, full_tank: true } })).status()).toBe(201);
 
   await page.goto(`/g/${group.id}`);
-  await expect(page.getByRole('region', { name: /^Im / })).toContainText('200 km');
-  const balance = page.getByRole('region', { name: 'Dein Stand' });
-  await expect(balance).toContainText(/−.*60,00/);
+  const balanceOn = (target: Page) => target.getByRole('region', { name: 'Auf einen Blick' }).getByRole('link', { name: /^Dein Stand/ });
+  const balance = balanceOn(page);
+  await expect(balance).toContainText(/-.*60,00/);
   await expect(balance).toContainText('du zahlst noch');
   await expect(balance).not.toContainText('Sam');
   await sam.page.goto(`/g/${group.id}`);
-  await expect(sam.page.getByRole('region', { name: 'Dein Stand' })).toContainText('du bekommst noch');
+  await expect(balanceOn(sam.page)).toContainText('du bekommst noch');
   await sam.context.close();
 
-  // The whole tile opens the page with everyone's
-  await balance.getByRole('link', { name: 'Zur Abrechnung' }).click();
+  await balance.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Abrechnung' })).toBeVisible();
+  await expect(page.getByText(/^Du zahlst Sam .*60,00/)).toBeVisible();
 });

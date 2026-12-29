@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 
 export interface Group {
   id: number;
@@ -78,7 +78,7 @@ export async function joinByInvite(browser: Browser, request: APIRequestContext,
   await page.goto(invite.url);
   await fillAccount(page, name, username);
   await page.getByRole('button', { name: 'Zugang anlegen und beitreten' }).click();
-  await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Seiten' })).toBeVisible();
   return { context, page, username };
 }
 
@@ -89,6 +89,13 @@ export async function confirmDialog(page: Page, button: string | RegExp) {
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: button }).click();
   await expect(dialog).toBeHidden();
+}
+
+/** Opens what a form keeps under "Mehr" (date, note, receipts), or the one below the link for the group. */
+export async function openMore(scope: Page | Locator) {
+  const more = scope.locator('details.more-fields');
+  if (!(await more.evaluate((element: HTMLDetailsElement) => element.open))) await more.locator('summary').click();
+  return more;
 }
 
 /** The sheet that is open over the page: a setting, a person of the group. */
@@ -180,7 +187,10 @@ export function pushesTo(endpoint: string): PushMessage[] {
   return readdirSync(PUSH_DIR)
     .filter((name) => name.endsWith('.json'))
     .sort()
-    .map((name) => JSON.parse(readFileSync(join(PUSH_DIR, name), 'utf8')) as PushMessage)
+    .map((name) => readFileSync(join(PUSH_DIR, name), 'utf8'))
+    // The server may still be writing the newest one: the next look finds it whole
+    .filter((text) => text.trimEnd().endsWith('}'))
+    .map((text) => JSON.parse(text) as PushMessage)
     .filter((message) => message.endpoint === endpoint);
 }
 
@@ -202,4 +212,29 @@ export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'
 export async function axeViolations(page: Page, label: string): Promise<string[]> {
   const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return result.violations.map((v) => `${label}: ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`);
+}
+
+/** Set by CI (and local runs) when Dex runs next to the instance; see e2e/oidc/dex.yaml. */
+export const OIDC = process.env.E2E_OIDC === '1';
+
+/** Log in on Dex's own page; the browser then returns to fahrma. */
+export async function dexLogin(page: Page, email: string) {
+  await page.locator('#login').fill(email);
+  await page.locator('#password').fill('password');
+  await page.locator('#submit-login').click();
+}
+
+/**
+ * Both projects (chromium, webkit) run the same tests against the same Dex users:
+ * remove accounts that earlier runs linked, and the e2e account's own link.
+ */
+export async function forgetProviderAccounts(admin: APIRequestContext) {
+  const me = (await (await admin.get('/api/v1/auth/me')).json()) as { id: number };
+  const users = (await (await admin.get('/api/v1/admin/users')).json()) as { id: number; oidc_linked?: boolean }[];
+  for (const user of users.filter((u) => u.oidc_linked)) {
+    const response = user.id === me.id
+      ? await admin.delete('/api/v1/account/oidc', { data: { password: process.env.E2E_PASSWORD ?? 'e2e-password-123' } })
+      : await admin.delete(`/api/v1/admin/users/${user.id}`);
+    expect(response.status(), await response.text()).toBe(204);
+  }
 }

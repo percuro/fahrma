@@ -8,25 +8,22 @@ import { isMine } from '../lib/car-day';
 import type { Car, Group, Trip } from '../lib/types';
 import {
   isValidGroupId,
-  useBalance,
   useCars,
   useGroup,
   useGroupId,
-  useMemberNames,
-  useOpenTransfers,
   useTrips,
 } from '../hooks/useGroupData';
 import { useNow } from '../hooks/useNow';
 import { useSession } from '../hooks/useSession';
 import { useFormat } from '../hooks/useFormat';
 import { useT } from '../i18n';
-import { BoltIcon, CarIcon, ChevronRightIcon, FuelIcon, ReceiptIcon } from '../components/Icons';
+import { BoltIcon, CalendarIcon, CarIcon, FuelIcon, ReceiptIcon } from '../components/Icons';
 import { useFeedback } from '../components/feedback-context';
 import { queryState } from '../components/queryState';
 import { GroupNotFound } from '../components/GroupNotFound';
 import { writeLastGroup } from '../lib/storage';
 import { CarNow } from './dashboard/CarNow';
-import { BalanceTile, KmTile, ReservationsTile } from './dashboard/Tiles';
+import { Glance } from './dashboard/Glance';
 
 export function DashboardPage() {
   const gid = useGroupId();
@@ -37,6 +34,11 @@ export function DashboardPage() {
     if (group.data) writeLastGroup(gid);
   }, [gid, group.data]);
 
+  // What people come for most: ready before it is tapped, also when the connection is gone by then
+  useEffect(() => {
+    import('./TripFormPage').catch(() => undefined);
+  }, []);
+
   if (!isValidGroupId(gid)) return <GroupNotFound />;
   // Group and cars may come from the offline cache; the balance is only ever shown fresh
   const state = queryState([group, cars], !!(group.data && cars.data));
@@ -44,15 +46,13 @@ export function DashboardPage() {
   return <Dashboard group={group.data!} cars={cars.data!} />;
 }
 
+/** Where the car is, what can be entered next to it, and what else there is to know in a line each. */
 function Dashboard({ group, cars }: { group: Group; cars: Car[] }) {
   const t = useT();
   const d = t.dashboard;
-  const f = useFormat();
   const gid = useGroupId();
   const me = useSession();
   const trips = useTrips();
-  const openTransfers = useOpenTransfers();
-  const name = useMemberNames();
   const now = useNow(group.effective_timezone);
   const drafts = useDrafts(gid);
   const activeCars = cars.filter((c) => !c.archived);
@@ -83,92 +83,19 @@ function Dashboard({ group, cars }: { group: Group; cars: Car[] }) {
             <span>{kind === 'fuel' ? d.fuel : kind === 'charge' ? d.charge : <Breakable text={d.fuelOrCharge} />}</span>
           </Link>
           <Link className="button" to={`/g/${gid}/expense/new`}><ReceiptIcon />{d.expense}</Link>
+          <Link className="button" to={`/g/${gid}/reservation/new`}><CalendarIcon />{t.reservation.reserve}</Link>
         </div>
       )}
 
       <Drafts trips={trips.data ?? []} />
 
-      <div className="tiles">
-        <KmTile today={now.slice(0, 10)} />
-        <BalanceTile />
-        {activeCars.length > 0 && <ReservationsTile cars={activeCars} now={now} />}
-      </div>
-
-      {(openTransfers.data?.length ?? 0) > 0 && (
-        <section>
-          <h2>{d.openTransfers}</h2>
-          <ul className="group">
-            {openTransfers.data!.map((tr) => (
-              <li key={tr.id}>
-                <Link className="row" to={`/g/${gid}/settlement/${tr.settlement_id}`}>
-                  <span className="main"><span className="title">{name(tr.from_user_id)} → {name(tr.to_user_id)}</span></span>
-                  <span className="num">{f.money(tr.amount_cents)}</span>
-                  <ChevronRightIcon />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section>
-        <h2>{d.recentTrips}</h2>
-        {trips.isError ? (
-          queryState([trips], false)
-        ) : trips.data?.length === 0 ? (
-          <p className="subtle">{d.noTrips}</p>
-        ) : (
-          <ul className="group">
-            {(trips.data ?? []).slice(0, 5).map((trip) => (
-              <li key={trip.id}><TripRow trip={trip} /></li>
-            ))}
-          </ul>
-        )}
-        <p className="link-row">
-          <Link to={`/g/${gid}/history`}>{d.allEntries}</Link>
-          {cars.length > 0 && <Link to={`/g/${gid}/stats`}>{t.stats.link}</Link>}
-        </p>
-      </section>
-
-      <Rates activeCars={activeCars} />
+      <Glance cars={cars} now={now} />
     </>
   );
 }
 
 /** "Fuel/charge" may break after the stroke on a very narrow screen */
 const Breakable = ({ text }: { text: string }) => text.split('/').map((part, index) => <Fragment key={part}>{index > 0 && <>/<wbr /></>}{part}</Fragment>);
-
-/** What a kilometre costs with each car; the row leads to its statistics. */
-function Rates({ activeCars }: { activeCars: Car[] }) {
-  const d = useT().dashboard;
-  const f = useFormat();
-  const gid = useGroupId();
-  const cars = useBalance().data?.cars.filter((c) => activeCars.some((a) => a.id === c.car_id)) ?? [];
-  if (cars.length === 0) return null;
-  return (
-    <section>
-      <h2>{d.carsTitle}</h2>
-      <ul className="group">
-        {cars.map((c) => (
-          <li key={c.car_id}>
-            <Link className="row" to={`/g/${gid}/stats?car=${c.car_id}`}>
-              <span className="main">
-                {/* The name of the link contains what is visible, and says where it leads */}
-                <span className="sr-only">{d.carStats(c.name)}: </span>
-                <span className="title">{c.name}</span>
-                <span className="meta">
-                  {c.rate_cents_per_km !== null ? d.rateEstimate : c.last_rate_cents_per_km !== null ? d.rateLast : d.rateNone}
-                </span>
-              </span>
-              <span className="num">{f.rate(c.rate_cents_per_km ?? c.last_rate_cents_per_km)}</span>
-              <ChevronRightIcon />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 /** Entries saved on this device that have not reached the server yet. */
 function Drafts({ trips }: { trips: Trip[] }) {
@@ -247,35 +174,4 @@ function DiscardDraft({ draft }: { draft: Draft }) {
     toast(t.offline.discarded);
   };
   return <button type="button" className="button small danger" onClick={discard}>{t.offline.discard}</button>;
-}
-
-export function TripRow({ trip }: { trip: Trip }) {
-  const t = useT();
-  const f = useFormat();
-  const gid = useGroupId();
-  const name = useMemberNames();
-  const cars = useCars();
-  const carName = cars.data && cars.data.length > 1 ? cars.data.find((c) => c.id === trip.car_id)?.name : null;
-  const passengers = trip.external.reduce((sum, e) => sum + e.amount_cents, 0);
-  const meta = [
-    f.date(trip.date),
-    carName,
-    trip.end_km === null ? t.trip.running(f.km(trip.start_km)) : f.km(trip.km),
-    trip.external.length > 0 && t.trip.passengers(f.money(passengers)),
-    trip.note,
-  ].filter(Boolean);
-  return (
-    <Link className="row" to={`/g/${gid}/trip/${trip.id}`}>
-      <span className="main">
-        <span className="title">{trip.shares.map((s) => name(s.user_id)).join(' + ')}</span>
-        <div className="meta">{meta.join(' · ')}</div>
-      </span>
-      <span className="row-end">
-        <span className="num">
-          {trip.cost_cents !== null ? `${trip.cost_is_estimate ? '≈ ' : ''}${f.money(trip.cost_cents)}` : ''}
-        </span>
-        {trip.settlement_id !== null && <span className="badge">{t.common.settled}</span>}
-      </span>
-    </Link>
-  );
 }

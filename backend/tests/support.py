@@ -19,7 +19,7 @@ from app.db.database import Base, configure_sqlite, get_db
 from app.main import app
 from app.repositories.auth_repository import AuthRepository
 from app.services.auth_service import AuthService
-from app.services.connect_service import grants
+from app.services.connect_service import grants, invitation_limiter
 from app.services.invitation_service import invitation_rate_limiter, reset_account_limiter, reset_ip_limiter
 from app.services.login_rate_limiter import login_rate_limiter
 from app.services.mail import account_mail_limiter
@@ -57,6 +57,8 @@ TEST_ENV = {
     "MAX_RECEIPT_KB": "",
     "PLANS_FILE": "",
     "BILLING_URL": "",
+    "SECRETS_KEY": "dGVzdC1rZXktb2YtMzItYnl0ZXMtZm9yLWZlcm5ldCE=",
+    "SECRETS_KEY_FILE": "",
     "OPERATOR_TOKEN": "",
     "OPERATOR_TOKEN_FILE": "",
     # OIDC off, passwords on, unless a test sets them (tests/test_oidc_flows.py)
@@ -91,6 +93,7 @@ class ApiTestEnvironment:
         for limiter in (
             login_rate_limiter,
             invitation_rate_limiter,
+            invitation_limiter,
             register_rate_limiter,
             reset_ip_limiter,
             reset_account_limiter,

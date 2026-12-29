@@ -61,6 +61,17 @@ class GroupRead(BaseModel):
     plan: GroupPlanRead
 
 
+class GroupLinkRead(BaseModel):
+    """The link everybody can join with; all null when there is none."""
+
+    # Also null when SECRETS_KEY changed since: the link still works, but only a new one can be shown
+    url: str | None
+    expires_at: datetime | None
+    # How many people joined with it, and how many can
+    uses: int | None
+    max_uses: int
+
+
 class GroupDelete(BaseModel):
     # The group's name, typed again as confirmation
     name: str = Field(min_length=1, max_length=80)

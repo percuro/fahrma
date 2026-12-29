@@ -10,9 +10,10 @@ from app.errors import AppError
 from app.models.api_token import ApiToken
 from app.models.audit import AuditEntry
 from app.models.car import Car
+from app.models.car_date import CarDate
 from app.models.expense import Expense
 from app.models.fuel import FuelEntry
-from app.models.group import ROLE_ADMIN, Group, Invite, Membership
+from app.models.group import GROUP_LINK_USES, ROLE_ADMIN, Group, GroupLink, Invite, Membership
 from app.models.idempotency import IdempotencyKey
 from app.models.receipt import Receipt
 from app.models.reservation import Reservation
@@ -24,10 +25,12 @@ from app.services import receipt_store
 from app.services.access import GroupContext
 from app.services.audit_service import record
 from app.services.auth_service import AuthService, utcnow
+from app.services.car_date_service import forget_reminders
 from app.services.limits import check_new_group, check_new_member
 from app.services.placeholders import delete_orphans, new_placeholder
 from app.services.plans import group_plan_read
 from app.services.reservation_service import delete_upcoming
+from app.services.secret_box import seal, unseal
 
 
 def groups_of(db: Session, user: User) -> list[dict]:
@@ -183,6 +186,9 @@ def update_member(
         if not active:
             # Whoever leaves no longer has the car booked; past reservations stay as history
             delete_upcoming(ctx.db, user_id, utcnow(), ctx.group.id)
+            # They may still have the link for everybody, and would be back with one tap
+            if not membership.user.placeholder:
+                _remove_link(ctx)
     ctx.db.flush()
     if count_admins(ctx.db, ctx.group.id) == 0:
         ctx.db.rollback()
@@ -206,12 +212,30 @@ def placeholder_of(ctx: GroupContext, user_id: int) -> User:
     return membership.user
 
 
-def create_invite(ctx: GroupContext, placeholder_user_id: int | None = None, email: str | None = None) -> dict:
+def _withdraw_invite(ctx: GroupContext, token: str) -> None:
+    """Before another link takes its place. Who came in with it already does not get a second one to pass on."""
+    earlier = (Invite.token_hash == AuthService.hash_token(token), Invite.group_id == ctx.group.id)
+    if ctx.db.execute(delete(Invite).where(*earlier, Invite.used_at.is_(None))).rowcount:
+        return
+    if ctx.db.scalar(select(Invite.id).where(*earlier)) is not None:
+        raise AppError(status.HTTP_409_CONFLICT, "invite_used", "Somebody already came in with this link")
+
+
+def create_invite(
+    ctx: GroupContext,
+    placeholder_user_id: int | None = None,
+    email: str | None = None,
+    valid_for: timedelta | None = None,
+    instead_of: str | None = None,
+) -> dict:
     """One-time link into the group: PUBLIC_URL/invite#<token> (the token never reaches server logs).
 
-    With placeholder_user_id it is a personal link: whoever uses it becomes that member.
+    With placeholder_user_id it is a personal link: whoever uses it becomes that member. With
+    instead_of (the token of an earlier link) that one stops working.
     """
     ctx.require_admin()
+    if instead_of is not None:
+        _withdraw_invite(ctx, instead_of)
     if placeholder_user_id is not None:
         placeholder_of(ctx, placeholder_user_id)
         # Only the newest personal link of a person works
@@ -219,7 +243,7 @@ def create_invite(ctx: GroupContext, placeholder_user_id: int | None = None, ema
             delete(Invite).where(Invite.placeholder_user_id == placeholder_user_id, Invite.used_at.is_(None))
         )
     token = secrets.token_urlsafe(32)
-    expires_at = utcnow() + timedelta(days=get_invite_expiry_days())
+    expires_at = utcnow() + (valid_for or timedelta(days=get_invite_expiry_days()))
     invite = Invite(
         group_id=ctx.group.id,
         token_hash=AuthService.hash_token(token),
@@ -232,7 +256,55 @@ def create_invite(ctx: GroupContext, placeholder_user_id: int | None = None, ema
     ctx.db.flush()
     record(ctx, "invite", invite.id, "create", {"member": placeholder_user_id} if placeholder_user_id else None)
     ctx.db.commit()
-    return {"url": f"{get_public_url()}/invite#{token}", "expires_at": expires_at}
+    return {"url": f"{get_public_url()}/invite#{token}", "token": token, "expires_at": expires_at}
+
+
+def read_link(ctx: GroupContext) -> dict:
+    """The link everybody can join with (admins only)."""
+    ctx.require_admin()
+    link = ctx.db.scalar(select(GroupLink).where(GroupLink.group_id == ctx.group.id))
+    if link is None or link.expires_at <= utcnow() or link.uses >= GROUP_LINK_USES:
+        return {"url": None, "expires_at": None, "uses": None, "max_uses": GROUP_LINK_USES}
+    token = unseal(link.token_sealed)
+    return {
+        "url": f"{get_public_url()}/invite#{token}" if token else None,
+        "expires_at": link.expires_at,
+        "uses": link.uses,
+        "max_uses": GROUP_LINK_USES,
+    }
+
+
+def create_link(ctx: GroupContext) -> dict:
+    """A new link for everybody; the one before stops working."""
+    ctx.require_admin()
+    ctx.db.execute(delete(GroupLink).where(GroupLink.group_id == ctx.group.id))
+    token = secrets.token_urlsafe(32)
+    link = GroupLink(
+        group_id=ctx.group.id,
+        token_hash=AuthService.hash_token(token),
+        token_sealed=seal(token),
+        created_by=ctx.user.id,
+        expires_at=utcnow() + timedelta(days=get_invite_expiry_days()),
+    )
+    ctx.db.add(link)
+    ctx.db.flush()
+    record(ctx, "link", link.id, "create")
+    ctx.db.commit()
+    return read_link(ctx)
+
+
+def _remove_link(ctx: GroupContext) -> None:
+    link = ctx.db.scalar(select(GroupLink).where(GroupLink.group_id == ctx.group.id))
+    if link is not None:
+        record(ctx, "link", link.id, "delete")
+        ctx.db.delete(link)
+
+
+def withdraw_link(ctx: GroupContext) -> None:
+    """Withdrawing twice is fine."""
+    ctx.require_admin()
+    _remove_link(ctx)
+    ctx.db.commit()
 
 
 def delete_group_data(db: Session, group_id: int) -> None:
@@ -256,10 +328,13 @@ def delete_group_data(db: Session, group_id: int) -> None:
     db.execute(delete(SettlementTransfer).where(SettlementTransfer.settlement_id.in_(settlement_ids)))
     db.execute(delete(Settlement).where(Settlement.group_id == group_id))
     db.execute(delete(Reservation).where(Reservation.group_id == group_id))
+    forget_reminders(db, db.scalars(select(CarDate.id).where(CarDate.group_id == group_id)))
+    db.execute(delete(CarDate).where(CarDate.group_id == group_id))
     db.execute(delete(Car).where(Car.group_id == group_id))
     db.execute(delete(AuditEntry).where(AuditEntry.group_id == group_id))
     db.execute(delete(IdempotencyKey).where(IdempotencyKey.group_id == group_id))
     db.execute(delete(Invite).where(Invite.group_id == group_id))
+    db.execute(delete(GroupLink).where(GroupLink.group_id == group_id))
     db.execute(delete(Membership).where(Membership.group_id == group_id))
     db.execute(delete(Group).where(Group.id == group_id))
     delete_orphans(db, member_ids)

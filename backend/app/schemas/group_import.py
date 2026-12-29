@@ -9,12 +9,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.car_date import DATE_KINDS
 from app.models.expense import ALLOCATIONS, CATEGORIES
 
 FORMAT = "fahrma-group/1"
 
 CategoryLiteral = Literal[CATEGORIES]  # type: ignore[valid-type]
 AllocationLiteral = Literal[ALLOCATIONS]  # type: ignore[valid-type]
+DateKindLiteral = Literal[DATE_KINDS]  # type: ignore[valid-type]
 
 
 class _Row(BaseModel):
@@ -44,6 +46,20 @@ class ImportCar(_Row):
     start_odometer_km: int = Field(ge=0)
     energy_unit: Literal["l", "kWh"] = "l"
     archived: bool = False
+    created_at: dt.datetime | None = None
+
+
+class ImportCarDate(_Row):
+    """Since 1.0."""
+
+    id: int
+    car_id: int
+    kind: DateKindLiteral
+    label: str | None = Field(default=None, max_length=80)
+    due_on: dt.date | None = None
+    due_km: int | None = Field(default=None, ge=0)
+    repeat_months: int | None = Field(default=None, ge=1)
+    repeat_km: int | None = Field(default=None, ge=1)
     created_at: dt.datetime | None = None
 
 
@@ -159,6 +175,7 @@ class GroupExportFile(_Row):
     group: ImportGroup
     members: list[ImportMember] = Field(min_length=1)
     cars: list[ImportCar] = []
+    car_dates: list[ImportCarDate] = []
     trips: list[ImportTrip] = []
     trip_shares: list[ImportTripShare] = []
     trip_external_payments: list[ImportExternalPayment] = []

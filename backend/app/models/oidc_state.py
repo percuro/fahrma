@@ -32,9 +32,10 @@ class OidcLoginState(Base):
     # link and reauth: the logged-in account and the session that started it
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
     session_id: Mapped[int | None] = mapped_column(ForeignKey("user_sessions.id", ondelete="CASCADE"), nullable=True)
-    # invite: the one-time link (an instance link, or a group link); never the token itself
+    # invite: the link (of the instance, for one person, or for everybody); never the token itself
     invitation_id: Mapped[int | None] = mapped_column(ForeignKey("invitations.id", ondelete="CASCADE"), nullable=True)
     invite_id: Mapped[int | None] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=True)
+    group_link_id: Mapped[int | None] = mapped_column(ForeignKey("group_links.id", ondelete="CASCADE"), nullable=True)
     # register, invite and setup: chosen username, display name and language as JSON
     payload: Mapped[str | None] = mapped_column(Text, nullable=True)
     return_to: Mapped[str | None] = mapped_column(String(64), nullable=True)

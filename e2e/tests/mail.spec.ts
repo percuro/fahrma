@@ -6,6 +6,7 @@ import {
   createGroupWithCar,
   joinByInvite,
   nextMail,
+  openMore,
   openSetting,
   uniqueEmail,
 } from './helpers';
@@ -46,7 +47,7 @@ test('confirm an e-mail address, then get a new password by mail', async ({ brow
   await fresh.page.getByLabel('Neues Passwort (mind. 12 Zeichen)').fill('reset-by-mail-123');
   await fresh.page.getByLabel('Passwort wiederholen').fill('reset-by-mail-123');
   await fresh.page.getByRole('button', { name: 'Passwort setzen' }).click();
-  await expect(fresh.page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+  await expect(fresh.page.getByRole('navigation', { name: 'Seiten' })).toBeVisible();
   await fresh.context.close();
 });
 
@@ -55,6 +56,7 @@ test('invite into a group by e-mail', async ({ browser, page, request }) => {
   const email = uniqueEmail();
   await page.goto(`/g/${group.id}/group`);
   const invite = await openSetting(page, /^Jemanden einladen/);
+  await openMore(invite);
   await invite.getByLabel('Auch per E-Mail schicken an (optional)').fill(email);
   await invite.getByRole('button', { name: 'Einladungslink erstellen' }).click();
   await expect(invite.getByText(`An ${email} geschickt,`)).toBeVisible();

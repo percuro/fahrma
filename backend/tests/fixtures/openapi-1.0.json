@@ -1,0 +1,816 @@
+{
+  "components": {
+    "schemas": {
+      "ConnectExchange": {
+        "properties": {
+          "code": {
+            "pattern": "^[A-Za-z0-9_-]{16,128}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "code_verifier": {
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$",
+            "title": "Code Verifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "code_verifier"
+        ],
+        "title": "ConnectExchange",
+        "type": "object"
+      },
+      "ConnectInvitation": {
+        "description": "A one-time invitation; it goes to /connect in the fragment, as \"invite\".",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "ConnectInvitation",
+        "type": "object"
+      },
+      "ConnectInvite": {
+        "description": "Nothing in it is needed; without a body the link is simply made.",
+        "properties": {
+          "instead_of": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{16,128}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instead Of"
+          }
+        },
+        "title": "ConnectInvite",
+        "type": "object"
+      },
+      "Connected": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "integer"
+          },
+          "group_name": {
+            "title": "Group Name",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "scopes",
+          "group_id",
+          "group_name",
+          "account"
+        ],
+        "title": "Connected",
+        "type": "object"
+      },
+      "Days": {
+        "description": "Several days of the group (GET /groups/{id}/days). No money, not even the person's own.",
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "reservations": {
+            "items": {
+              "$ref": "#/components/schemas/TodayReservation"
+            },
+            "title": "Reservations",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "today",
+          "start",
+          "end",
+          "reservations",
+          "trips"
+        ],
+        "title": "Days",
+        "type": "object"
+      },
+      "Drive": {
+        "description": "What a form for reserving, setting off and coming back needs (GET /groups/{id}/drive).",
+        "properties": {
+          "cars": {
+            "items": {
+              "$ref": "#/components/schemas/DriveCar"
+            },
+            "title": "Cars",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/DrivePerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "cars",
+          "people"
+        ],
+        "title": "Drive",
+        "type": "object"
+      },
+      "DriveCar": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_km": {
+            "title": "Last Km",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_trip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DriveTrip"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "last_km",
+          "open_trip"
+        ],
+        "title": "DriveCar",
+        "type": "object"
+      },
+      "DrivePerson": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "me": {
+            "title": "Me",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "me"
+        ],
+        "title": "DrivePerson",
+        "type": "object"
+      },
+      "DriveTrip": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_km": {
+            "title": "Start Km",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "start_km",
+          "name",
+          "mine"
+        ],
+        "title": "DriveTrip",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Today": {
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayBalance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "open_trips": {
+            "items": {
+              "$ref": "#/components/schemas/TodayTrip"
+            },
+            "title": "Open Trips",
+            "type": "array"
+          },
+          "reservations": {
+            "items": {
+              "$ref": "#/components/schemas/TodayReservation"
+            },
+            "title": "Reservations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "reservations",
+          "open_trips",
+          "balance"
+        ],
+        "title": "Today",
+        "type": "object"
+      },
+      "TodayBalance": {
+        "properties": {
+          "cents": {
+            "title": "Cents",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cents",
+          "currency"
+        ],
+        "title": "TodayBalance",
+        "type": "object"
+      },
+      "TodayReservation": {
+        "properties": {
+          "car": {
+            "title": "Car",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "car",
+          "starts_at",
+          "ends_at",
+          "name",
+          "mine"
+        ],
+        "title": "TodayReservation",
+        "type": "object"
+      },
+      "TodayTrip": {
+        "description": "A trip that is still running: it has a start but no end km yet.",
+        "properties": {
+          "car": {
+            "title": "Car",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_km": {
+            "title": "Start Km",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "car",
+          "date",
+          "start_km",
+          "name",
+          "mine"
+        ],
+        "title": "TodayTrip",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "x-stability": "stable"
+      }
+    },
+    "/v1/connect/invitations": {
+      "post": {
+        "description": "A one-time invitation into the key's group, valid for half an hour, for a person the\noverview is about to send to /connect. Needs the scope \"invite\".\n\nWith \"instead_of\" the link made before stops working; if somebody already came in with it, there is\nno other one (409).\n\nKey for other apps: scope `invite`.",
+        "operationId": "invite_v1_connect_invitations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConnectInvite"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectInvitation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "invite"
+            ]
+          }
+        ],
+        "summary": "Invite",
+        "tags": [
+          "connect"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/connect/token": {
+      "delete": {
+        "description": "The key that asks ends itself, whatever it may do.\n\nKey for other apps: any.",
+        "operationId": "disconnect_v1_connect_token_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Disconnect",
+        "tags": [
+          "connect"
+        ],
+        "x-stability": "stable"
+      },
+      "post": {
+        "description": "The overview's server collects the key with the one-time code and the secret behind the\nchallenge. Without a session: the two are the proof.",
+        "operationId": "exchange_v1_connect_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectExchange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connected"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Exchange",
+        "tags": [
+          "connect"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/groups/{group_id}/days": {
+      "get": {
+        "description": "Several days of the group (at most 62) for other apps: who has reserved a car when, and how many\ntrips were recorded. Stable; a key with the scope \"read\" reaches it.\n\nKey for other apps: scope `read`.",
+        "operationId": "read_days_v1_groups__group_id__days_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Monday of this week by default",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Monday of this week by default",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Included; six days after `from` by default",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Included; six days after `from` by default",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Days"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "Read Days",
+        "tags": [
+          "today"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/groups/{group_id}/drive": {
+      "get": {
+        "description": "The cars with their odometer and running trip, and the people: what the household's overview\nneeds to reserve, set off and come back.\n\nKey for other apps: scope `drive`.",
+        "operationId": "read_drive_v1_groups__group_id__drive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Drive"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "drive"
+            ]
+          }
+        ],
+        "summary": "Read Drive",
+        "tags": [
+          "today"
+        ],
+        "x-stability": "stable"
+      }
+    },
+    "/v1/groups/{group_id}/today": {
+      "get": {
+        "description": "The group's day for other apps: reservations until the end of tomorrow, running trips and\nthe person's own balance. Stable; a key with the scope \"read\" reaches it.\n\nKey for other apps: scope `read`.",
+        "operationId": "read_today_v1_groups__group_id__today_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Today (default) or tomorrow",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Today (default) or tomorrow",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Today"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "Read Today",
+        "tags": [
+          "today"
+        ],
+        "x-stability": "stable"
+      }
+    }
+  }
+}

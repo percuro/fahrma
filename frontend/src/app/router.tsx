@@ -4,14 +4,13 @@ import { AppLayout } from '../components/AppLayout';
 import { Loading, PageFailed } from '../components/Status';
 import { StartPage } from '../pages/StartPage';
 import { DashboardPage } from '../pages/DashboardPage';
-import { TripFormPage } from '../pages/TripFormPage';
 import { lazyPage } from './lazy';
 import { takeConnectRequest } from '../lib/connect';
 import { takeEntryMarks } from '../lib/entry';
 
-// The start, the group's overview and the trip form are what people open most, so they are in
-// the main chunk. Every other page is its own chunk, loaded on first use; the service worker
-// precaches all of them, so the app works offline as before.
+// The start and the group's overview are in the main chunk. Every other page is its own chunk, loaded
+// on first use, the trip form right after the overview; the service worker precaches all of them, so
+// the app works offline.
 const page = {
   invite: lazyPage(() => import('../pages/InvitePage'), (m) => m.InvitePage),
   legacyInvite: lazyPage(() => import('../pages/InvitePage'), (m) => m.LegacyInviteRedirect),
@@ -21,6 +20,7 @@ const page = {
   admin: lazyPage(() => import('../pages/AdminPage'), (m) => m.AdminPage),
   connect: lazyPage(() => import('../pages/ConnectPage'), (m) => m.ConnectPage),
   import: lazyPage(() => import('../pages/ImportPage'), (m) => m.ImportPage),
+  trip: lazyPage(() => import('../pages/TripFormPage'), (m) => m.TripFormPage),
   fuel: lazyPage(() => import('../pages/FuelFormPage'), (m) => m.FuelFormPage),
   expense: lazyPage(() => import('../pages/ExpenseFormPage'), (m) => m.ExpenseFormPage),
   history: lazyPage(() => import('../pages/HistoryPage'), (m) => m.HistoryPage),
@@ -66,8 +66,8 @@ export const router = createBrowserRouter([
           { path: 'import', lazy: page.import },
           { path: 'connect', lazy: page.connect },
           { path: 'g/:groupId', element: <DashboardPage /> },
-          { path: 'g/:groupId/trip/new', element: <TripFormPage /> },
-          { path: 'g/:groupId/trip/:tripId', element: <TripFormPage /> },
+          { path: 'g/:groupId/trip/new', lazy: page.trip },
+          { path: 'g/:groupId/trip/:tripId', lazy: page.trip },
           { path: 'g/:groupId/fuel/new', lazy: page.fuel },
           { path: 'g/:groupId/fuel/:fuelId', lazy: page.fuel },
           { path: 'g/:groupId/expense/new', lazy: page.expense },

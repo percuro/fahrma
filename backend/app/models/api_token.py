@@ -11,13 +11,16 @@ SCOPE_READ = "read"
 # Reserving a car, setting off and coming back. Only a connection with the household's overview gets
 # it (connect_service), no key made by hand
 SCOPE_DRIVE = "drive"
-SCOPES = (SCOPE_READ, SCOPE_DRIVE)
+# Making a one-time link into the group for somebody the overview invites (connect_service.invite).
+# Also only for a connection, and only from somebody who may invite here themselves
+SCOPE_INVITE = "invite"
+SCOPES = (SCOPE_READ, SCOPE_DRIVE, SCOPE_INVITE)
 
 
 class ApiToken(Base):
     """A key for another app (a start page, a shortcut): reads the day of one group for its owner
-    and, with "drive", reserves the cars and records trips; nothing else (see token_service).
-    Only its hash is stored."""
+    and, with "drive", reserves the cars and records trips, with "invite" lets somebody into the
+    group; nothing else (see token_service). Only its hash is stored."""
 
     __tablename__ = "api_tokens"
 

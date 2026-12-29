@@ -12,6 +12,7 @@ In the profile, under **Keys for other apps**: give it a name ("Start page"), ch
 |---|---|
 | read | `GET /api/v1/groups/{id}/today`, `GET /api/v1/groups/{id}/days` |
 | drive | `GET …/drive`, `GET` and `POST …/reservations`, `PUT` and `DELETE …/reservations/{reservation}`, `POST …/trips`, `POST …/trips/{trip}/finish`; only by [connecting](#connecting-vorzimma), from 0.20.0 |
+| invite | `POST /api/v1/connect/invitations`; only by [connecting](#inviting-somebody-from-there), from 1.0.0 |
 
 A key belongs to its person and one group, and it answers for that person: `mine` and `balance` are theirs. When the person leaves the group, is deactivated or deletes the account, the key stops working. Revoking it in the profile takes effect at once. The profile lists when each key was used last; creating and revoking appear in the person's security log, and a wrong key appears among the failed attempts of the instance.
 
@@ -83,9 +84,39 @@ curl -X POST https://car.example.org/api/v1/connect/token -H "Content-Type: appl
 
 A wrong secret uses the code up. Scopes this version does not know are left out, so an older fahrma can be connected with a newer start page. `DELETE /api/v1/connect/token` with the key itself revokes it: that is how a start page ends the connection from its side.
 
+### Inviting somebody from there
+
+From 1.0.0. An admin of a group can let the start page bring others into it: then one invitation, made there, is enough for all the apps of the household.
+
+1. The start page also asks for `invite`. fahrma says so in words, and only to an admin of the group chosen; for everybody else the scope is left out of the answer. A key made by hand never has it.
+2. When the invited person gets to fahrma, the start page's server fetches a one-time link for them with the admin's key. It leads into the group of the key, as a member, and is valid for half an hour:
+
+```sh
+curl -X POST https://car.example.org/api/v1/connect/invitations -H "Authorization: Bearer ak_…"
+# 201 {"token": "…", "expires_at": "2026-12-29T10:30:00"}
+```
+
+   If they need another one (the half hour is over, or they broke off), send the earlier link along: `{"instead_of": "<token>"}`. That one stops working, so nobody ever holds two. If somebody already came in with it, there is no other one: the answer is 409 `invite_used`, and they come to `/connect` without a link and log in.
+
+3. It opens `/connect` for them as above, with `&invite=<token>` and, if it likes, `&name=…&username=…` as suggestions. fahrma shows one page: which group, what the start page may do, and one button that makes the account (with the login provider or a password), joins and connects. Somebody with an account joins with that one.
+
+At most 20 links a day for each key. It stops working as soon as the owner of the key is no admin of the group any more, or the key is revoked; what it made stands in the security log.
+
 ## Stability
 
-`GET /health`, `GET …/today` and `GET …/days` are stable: fields are only added, never removed or changed, and a test compares them with the release that introduced them on every change. Everything else under `/api/v1` serves the web app and may change in any release; a key cannot reach it, except for the addresses of **drive** and `DELETE /connect/token`: they are there for vorzimma, which keeps up with them, and may still change. With a key, `POST …/trips` only begins a trip: with an `end_km` or with payments from passengers (`external`) it answers 403 `token_not_allowed`.
+From 1.0 on, fahrma follows [Semantic Versioning](https://semver.org/) for everything you can build on. **Stable until 2.0** are:
+
+- **What other apps read with a key:** `GET /api/v1/groups/{id}/today`, `…/days` and `…/drive`, how [vorzimma is connected](#connecting-vorzimma) and lets others in (`POST` and `DELETE /api/v1/connect/token`, `POST /api/v1/connect/invitations`), and `GET /api/health`. They are marked `x-stability: stable` in the API description.
+- **The error format and the codes** [below](#errors).
+- **The settings** in [configuration](configuration.md): names, meaning and defaults.
+- **The exports:** the JSON documents name their format, `fahrma-group/1` for a group and `fahrma-account/1` for your own data, and only get new fields; the CSV table keeps its columns in their order.
+- **The data volume:** every 1.x starts on the data of an earlier one, also of a 0.x, and migrates it.
+
+Within 1.x nothing of this is removed or renamed, no request field becomes required, no limit becomes stricter and no field that always had a value becomes null. What may be added: operations, optional request fields, response fields, error codes and values of an enum (another category, for example). So **ignore fields and values you do not know** instead of failing on them. A test in every build compares the stable API with the one of 1.0.0.
+
+**Internal** are all other operations under `/api/v1`, also the [operator API](operator-api.md). They may change in any release. A key cannot reach them, except for what **drive** lets vorzimma do beyond reading: the `reservations` and `trips` of the group are the same operations the web app uses, so they may change too; vorzimma keeps up with them. With a key, `POST …/trips` only begins a trip: with an `end_km` or with payments from passengers (`external`) it answers 403 `token_not_allowed`.
+
+**Not part of the promise** are the texts for people (`message`).
 
 ## Errors
 
@@ -98,10 +129,11 @@ Errors come as `{"detail": {"code": "…", "params": {…}, "message": "…"}}`.
 | 403 | `token_not_allowed` | A key cannot use this address |
 | 403 | `token_missing_scope` | The key may not do this (`params.scope`) |
 | 403 | `token_other_group` | The key is for another group |
+| 403 | `admin_only` | Only an admin of the group can invite: the owner of the key is none (any more) |
 | 404 | `connect_off` | `VORZIMMA_URL` is not set |
 | 404 | `group_not_found` | The person is not (any more) in this group |
 | 422 | `connect_nothing_known` | None of the scopes asked for exists here |
 | 422 | `date_out_of_range` | `date` is neither today nor tomorrow (`params.today`) |
 | 422 | `invalid_range` | `to` is before `from` |
 | 422 | `range_too_long` | More than 62 days at once |
-| 429 | `too_many_attempts` | Too many wrong keys from this address (valid ones go on); wait a quarter of an hour |
+| 429 | `too_many_attempts` | Too many wrong keys from this address (valid ones go on); wait a quarter of an hour. With `POST /connect/invitations`: 20 links in a day |

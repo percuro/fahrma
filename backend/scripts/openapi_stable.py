@@ -1,8 +1,8 @@
 """Write the stable part of the OpenAPI document (app/api/contract.py) to stdout.
 
-    python scripts/openapi_stable.py > tests/fixtures/openapi-0.14.json
+    python scripts/openapi_stable.py > tests/fixtures/openapi-1.0.json
 
-The baseline may be rewritten until 0.14.0, the first release with it, is published; from then on it stays
+The baseline may be rewritten until 1.0.0 is published; from then on it stays
 as it is until the API is deliberately changed in a major release (tests/test_api_contract.py).
 """
 

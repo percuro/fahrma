@@ -25,7 +25,7 @@ Units: money in integer cents of the group's currency, distances in whole km, fu
 ```bash
 python3.13 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
 cd backend
-export DATABASE_URL=sqlite:///./carshare.db PUBLIC_URL=http://localhost:5173 DEFAULT_TIMEZONE=Europe/Berlin
+export DATABASE_URL=sqlite:///./carshare.db PUBLIC_URL=http://localhost:5173 DEFAULT_TIMEZONE=Europe/Berlin  # a secrets.key is made next to it
 ../.venv/bin/alembic upgrade head
 ../.venv/bin/uvicorn app.web:application --reload --port 8000   # prints a setup token
 ```
@@ -109,6 +109,7 @@ Without Docker, run `uvicorn app.web:application` with `FRONTEND_DIST=../fronten
 - English for code, comments, docs and commit messages.
 - Interface texts live in `frontend/src/i18n/de.ts` (the reference) and `en.ts`; TypeScript and `i18n.test.ts` report missing keys. No text in components.
 - Errors the API raises on purpose use `AppError(status, code, english_message, **params)`. Add a text for every new code to both language files.
+- What other apps use is marked in `app/api/contract.py`; `test_api_contract.py` compares it with `tests/fixtures/openapi-1.0.json` (written by `scripts/openapi_stable.py`, frozen with the release of 1.0.0). Only add fields.
 - Formatting goes through `useFormat()` (language and group currency), never through hard-coded locales.
 - Never change the result of an existing settlement: settled entries are frozen, and the calculation of a settlement is stored as a snapshot.
 - "Today" comes from the group's time zone or `DEFAULT_TIMEZONE` through the `Clock` dependency (`app/api/dependencies/clock.py`), never from the server clock. Tests replace it with `FixedClock`.

@@ -6,6 +6,7 @@ import { useFormat } from '../hooks/useFormat';
 import { useT } from '../i18n';
 import { queryState } from '../components/queryState';
 import { ColumnChart } from '../components/ColumnChart';
+import { MonthTile } from './stats/MonthTile';
 
 export function StatsPage() {
   const group = useGroup();
@@ -21,7 +22,8 @@ function Stats({ group, cars }: { group: Group; cars: Car[] }) {
   const [params, setParams] = useSearchParams();
   const requestedCar = Number(params.get('car'));
   const car = cars.find((c) => c.id === requestedCar) ?? cars.find((c) => !c.archived) ?? cars[0];
-  const thisYear = Number(todayIn(group.effective_timezone, group.today).slice(0, 4));
+  const today = todayIn(group.effective_timezone, group.today);
+  const thisYear = Number(today.slice(0, 4));
   const yearParam = params.get('year');
   const year = yearParam === 'all' ? null : yearParam ? Number(yearParam) : thisYear;
   const stats = useCarStats(car?.id ?? null, year);
@@ -47,6 +49,7 @@ function Stats({ group, cars }: { group: Group; cars: Car[] }) {
   return (
     <>
       <h1>{st.title}</h1>
+      <MonthTile today={today} />
       <div className="filters">
         {cars.length > 1 && (
           <label className="field">

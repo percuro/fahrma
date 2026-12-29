@@ -1,12 +1,14 @@
 from app.models.api_token import ApiToken
 from app.models.audit import AuditEntry
 from app.models.car import Car
+from app.models.car_date import CarDate
 from app.models.expense import Expense
 from app.models.fuel import FuelEntry
-from app.models.group import Group, Invite, Membership
+from app.models.group import Group, GroupLink, Invite, Membership
 from app.models.idempotency import IdempotencyKey
 from app.models.invitation import Invitation
 from app.models.oidc_state import OidcLoginState
+from app.models.payout import PayoutDetails
 from app.models.push import InstanceKey, PushSubscription, SentNotification
 from app.models.receipt import Receipt
 from app.models.reservation import Reservation
@@ -19,9 +21,11 @@ __all__ = [
     "ApiToken",
     "AuditEntry",
     "Car",
+    "CarDate",
     "Expense",
     "FuelEntry",
     "Group",
+    "GroupLink",
     "IdempotencyKey",
     "InstanceKey",
     "Invitation",
@@ -29,6 +33,7 @@ __all__ = [
     "Membership",
     "OidcIdentity",
     "OidcLoginState",
+    "PayoutDetails",
     "PushSubscription",
     "Receipt",
     "Reservation",

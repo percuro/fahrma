@@ -211,7 +211,7 @@ class SubscriptionTest(PushMixin, unittest.TestCase):
         self.assertEqual(code(other.post("/v1/account/push-test"), 409), "push_not_subscribed")
         self.assertEqual(self.alex.post("/v1/account/push-test").status_code, 202)
         [message] = self.stub.messages(self.alex_device)
-        self.assertEqual(message["title"], "Benachrichtigungen funktionieren")
+        self.assertEqual(message["title"], "Mitteilungen funktionieren")
         self.assertEqual(self.stub.messages(self.sam_device), [])
         _endpoint, _body, headers = self.stub.sent[0]
         self.assertEqual(headers["Content-Encoding"], "aes128gcm")
@@ -300,6 +300,72 @@ class EventTest(PushMixin, unittest.TestCase):
         self.assertEqual(message["body"], "Alex hat in „Test group“ abgerechnet.")
         self.assertNotIn("€", json.dumps(message))
         self.assertEqual(self.stub.messages(self.alex_device), [])
+
+
+class EntryTest(PushMixin, unittest.TestCase):
+    """Whoever an entry counts for hears of it, without amounts."""
+
+    def last(self, device) -> tuple[str, str, str]:
+        message = self.stub.messages(device)[-1]
+        return message["title"], message["body"], message["url"]
+
+    def test_a_trip_for_someone_else(self):
+        trip = self.trip(self.alex, 10000, 10100, [(self.sam_id, 1), (self.alex_id, 1)])
+        url = f"/g/{self.gid}/trip/{trip['id']}"
+        self.assertEqual(
+            self.last(self.sam_device),
+            ("Für dich eingetragen", "Alex hat für dich eingetragen: Fahrt, Test car, Di 10.11.", url),
+        )
+        self.assertEqual(self.stub.messages(self.alex_device), [])
+        # Sam changes it: now it is Alex who hears of it
+        body = {
+            "car_id": self.car_id,
+            "date": "2026-11-10",
+            "start_km": 10000,
+            "end_km": 10050,
+            "shares": [{"user_id": self.alex_id, "weight": 1}],
+        }
+        self.assertEqual(self.sam.put(f"{self.base}/trips/{trip['id']}", json=body).status_code, 200)
+        self.assertEqual(self.last(self.alex_device)[0], "Eintrag geändert")
+        self.assertEqual(self.sam.delete(f"{self.base}/trips/{trip['id']}").status_code, 204)
+        self.assertEqual(self.last(self.alex_device)[::2], ("Eintrag gelöscht", f"/g/{self.gid}/history"))
+
+    def test_a_running_trip_only_when_it_is_finished(self):
+        trip = self.trip(self.alex, 10000, None, [(self.sam_id, 1)])
+        self.assertEqual(self.stub.messages(self.sam_device), [])
+        self.assertEqual(
+            self.alex.post(f"{self.base}/trips/{trip['id']}/finish", json={"end_km": 10020}).status_code, 200
+        )
+        self.assertEqual(len(self.stub.messages(self.sam_device)), 1)
+
+    def test_payments_and_a_repeated_request(self):
+        self.subscribe(self.sam, self.sam_device, locale="en")
+        body = {
+            "car_id": self.car_id, "date": "2026-11-12", "amount_cents": 6543,
+            "paid_by_user_id": self.sam_id, "quantity_milli": 40000,
+        }  # fmt: skip
+        for expected in (201, 200):
+            response = self.alex.post(f"{self.base}/fuel", json=body, headers={"Idempotency-Key": "0123456789abcdef"})
+            self.assertEqual(response.status_code, expected, response.text)
+        [message] = self.stub.messages(self.sam_device)
+        self.assertEqual(message["body"], "Alex entered for you: fuel, Test car, Thu 12/11.")
+        self.assertNotIn("65", json.dumps(message))
+        expense = {
+            "date": "2026-11-12", "category": "parking", "amount_cents": 500, "paid_by_user_id": self.alex_id,
+            "allocation": "single", "allocated_user_id": self.sam_id,
+        }  # fmt: skip
+        self.assertEqual(self.alex.post(f"{self.base}/expenses", json=expense).status_code, 201)
+        self.assertEqual(self.last(self.sam_device)[1], "Alex entered for you: expense, Thu 12/11.")
+        # Switched off
+        self.sam.put("/v1/account/notifications", json={"entries": False})
+        self.assertEqual(self.alex.post(f"{self.base}/expenses", json=expense).status_code, 201)
+        self.assertEqual(len(self.stub.messages(self.sam_device)), 2)
+
+    def test_refused_says_nothing(self):
+        self.trip(self.alex, 10000, 10100, [(self.sam_id, 1)])
+        count = len(self.stub.sent)
+        self.trip(self.alex, 10050, 10060, [(self.sam_id, 1)], expect=409)
+        self.assertEqual(len(self.stub.sent), count)
 
 
 class ReminderTest(PushMixin, unittest.TestCase):

@@ -30,8 +30,8 @@ from app.config import (
     get_registration_mode,
 )
 from app.errors import AppError
-from app.models.group import Invite
-from app.models.invitation import Invitation
+from app.models.group import GroupLink, Invite
+from app.models.invitation import PURPOSE_SIGNUP, Invitation
 from app.models.oidc_state import (
     PURPOSE_INVITE,
     PURPOSE_LINK,
@@ -47,7 +47,7 @@ from app.schemas.invitation import InvitationAccept
 from app.services import security_log, setup_service
 from app.services.auth_service import USERNAME_PATTERN, AuthService, cookie_settings, utcnow
 from app.services.client_address import client_ip
-from app.services.invitation_service import External, InvitationService
+from app.services.invitation_service import External, InvitationService, Link, kind_of
 from app.services.login_rate_limiter import LoginRateLimiter
 from app.services.oidc_client import Identity, OidcClient, OidcError, get_client, pkce_pair
 
@@ -131,7 +131,7 @@ class OidcService:
         *,
         user: User | None = None,
         session_id: int | None = None,
-        found: Invite | Invitation | None = None,
+        found: Link | None = None,
         payload: dict | None = None,
         return_to: str | None = None,
     ) -> str:
@@ -167,6 +167,7 @@ class OidcService:
                 session_id=session_id,
                 invitation_id=found.id if isinstance(found, Invitation) else None,
                 invite_id=found.id if isinstance(found, Invite) else None,
+                group_link_id=found.id if isinstance(found, GroupLink) else None,
                 payload=json.dumps(payload) if payload is not None else None,
                 return_to=stored_return_path(purpose, return_to),
                 expires_at=now + STATE_TTL,
@@ -410,11 +411,13 @@ class OidcService:
         return f"{row.return_to or '/profile'}#reauth=ok"
 
     def _invite(self, row, identity: Identity, request: Request, response: Response) -> str:
-        """A one-time link used through the provider: a new account, or a password-reset link."""
+        """A link used through the provider: a new account, or a password-reset link."""
         if row.invitation_id is not None:
             model, row_id = Invitation, row.invitation_id
         elif row.invite_id is not None:
             model, row_id = Invite, row.invite_id
+        elif row.group_link_id is not None:
+            model, row_id = GroupLink, row.group_link_id
         else:
             raise OidcFlowError("invite_invalid")
         target_id = None
@@ -423,11 +426,23 @@ class OidcService:
             target_id = invitation.target_user_id if invitation is not None else None
         existing = self.find_identity(identity)
         # A reset link may re-link the account it belongs to; everything else needs a new subject
-        if existing is not None and (target_id is None or existing.user_id != target_id):
-            raise OidcFlowError("oidc_already_linked")
+        known = None
+        if existing is not None and existing.user_id != target_id:
+            # …but whoever has an account here joins with it: they said who they are, and to which link
+            if not self._joins_with_account(model, row_id):
+                raise OidcFlowError("oidc_already_linked")
+            known = existing.user
+            if not known.is_active:
+                raise OidcFlowError("account_disabled")
+            self._refresh(existing, identity)
+            if model is Invitation:
+                # A link for a new account; it stays usable for somebody who has none
+                self._sign_in(known, request, response)
+                return "/"
         payload = self._payload(row)
         data = InvitationAccept(
             token="-",
+            member_id=payload.get("member_id"),
             username=payload.get("username"),
             display_name=payload.get("display_name"),
             locale=payload.get("locale"),
@@ -440,11 +455,19 @@ class OidcService:
             response,
             # Every link but a password reset creates the account
             External(attach=lambda user: self._attach(user, identity, new_account=target_id is None)),
+            user=known,
         )
+        if known is not None:
+            self._sign_in(known, request, response)
         logger.info("Link used through the OIDC provider (%s)", accepted.kind)
         if accepted.group_id is not None:
             return f"/g/{accepted.group_id}"
         return "/"
+
+    def _joins_with_account(self, model: type[Link], row_id: int) -> bool:
+        """Links an existing account can be used for: into a group, or to make an account (which is there)."""
+        found = self.db.get(model, row_id)
+        return found is not None and kind_of(found) in ("group", PURPOSE_SIGNUP)
 
     def _setup(self, row, identity: Identity, request: Request, response: Response) -> str:
         payload = self._payload(row)

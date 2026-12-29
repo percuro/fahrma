@@ -26,7 +26,8 @@ export function OfflineSync() {
     if (!waiting || !online) return;
     const run = async () => {
       const { sent, failed } = await syncDrafts(me.id);
-      for (const gid of new Set(sent.map((d) => d.groupId))) {
+      // Refused: then the group is not what this device thought
+      for (const gid of new Set([...sent, ...failed].map((d) => d.groupId))) {
         void queryClient.invalidateQueries({ queryKey: groupKey(gid) });
       }
       const photoResult = await syncPhotos(me.id);

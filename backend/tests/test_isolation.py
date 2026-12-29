@@ -12,6 +12,7 @@ from tests.support import JPEG_HEADERS, PASSWORD, ApiTestEnvironment, accept, jp
 
 TRIP = {"date": "2026-11-10", "start_km": 0, "end_km": 10, "shares": [{"user_id": 1, "weight": 1}], "external": []}
 FUEL = {"date": "2026-11-10", "amount_cents": 100, "paid_by_user_id": 1, "quantity_milli": 1000}
+CAR_DATE = {"kind": "service", "due_km": 90000}
 RESERVATION = {"starts_at": "2026-12-01T10:00", "ends_at": "2026-12-01T12:00", "user_id": 1}
 EXPENSE = {"date": "2026-11-10", "category": "other", "amount_cents": 100, "paid_by_user_id": 1, "allocation": "equal"}
 
@@ -61,6 +62,14 @@ ROUTES = {
     ("GET", "/v1/groups/{group_id}/reservations/{reservation_id}"): (404, None),
     ("PUT", "/v1/groups/{group_id}/reservations/{reservation_id}"): (404, {**RESERVATION, "car_id": 1}),
     ("DELETE", "/v1/groups/{group_id}/reservations/{reservation_id}"): (404, None),
+    ("POST", "/v1/groups/{group_id}/cars/{car_id}/dates"): (404, CAR_DATE),
+    ("PUT", "/v1/groups/{group_id}/cars/{car_id}/dates/{date_id}"): (404, CAR_DATE),
+    ("DELETE", "/v1/groups/{group_id}/cars/{car_id}/dates/{date_id}"): (404, None),
+    ("POST", "/v1/groups/{group_id}/cars/{car_id}/dates/{date_id}/done"): (404, {}),
+    ("GET", "/v1/groups/{group_id}/link"): (404, None),
+    ("POST", "/v1/groups/{group_id}/link"): (404, None),
+    ("DELETE", "/v1/groups/{group_id}/link"): (404, None),
+    ("GET", "/v1/groups/{group_id}/transfers/{transfer_id}/payout"): (404, None),
     ("POST", "/v1/groups/{group_id}/billing-link"): (404, None),
     ("POST", "/v1/groups/{group_id}/fuel/{fuel_id}/receipts"): (404, None),
     ("POST", "/v1/groups/{group_id}/expenses/{expense_id}/receipts"): (404, None),
@@ -87,6 +96,11 @@ ROUTES = {
 OBJECT_ROUTES = {
     ("PUT", "/v1/groups/{group_id}/cars/{car_id}"),
     ("GET", "/v1/groups/{group_id}/cars/{car_id}/stats"),
+    ("POST", "/v1/groups/{group_id}/cars/{car_id}/dates"),
+    ("PUT", "/v1/groups/{group_id}/cars/{car_id}/dates/{date_id}"),
+    ("DELETE", "/v1/groups/{group_id}/cars/{car_id}/dates/{date_id}"),
+    ("POST", "/v1/groups/{group_id}/cars/{car_id}/dates/{date_id}/done"),
+    ("GET", "/v1/groups/{group_id}/transfers/{transfer_id}/payout"),
     ("GET", "/v1/groups/{group_id}/trips/{trip_id}"),
     ("PUT", "/v1/groups/{group_id}/trips/{trip_id}"),
     ("DELETE", "/v1/groups/{group_id}/trips/{trip_id}"),
@@ -133,6 +147,7 @@ class IsolationTest(unittest.TestCase):
         invite = self.bert.post(f"{base}/invites").json()
         accept(self.env.client(None), invite["url"], username="carl", password=PASSWORD)
         car = self.bert.post(f"{base}/cars", json={"name": "Bert's car", "start_odometer_km": 0}).json()
+        date_id = self.bert.post(f"{base}/cars/{car['id']}/dates", json=CAR_DATE).json()["id"]
         shares = [{"user_id": bert_id, "weight": 1}]
         trip = self.bert.post(
             f"{base}/trips", json={**TRIP, "car_id": car["id"], "start_km": 0, "end_km": 100, "shares": shares}
@@ -155,6 +170,7 @@ class IsolationTest(unittest.TestCase):
             "group_id": gid,
             "user_id": carl_id,
             "car_id": car["id"],
+            "date_id": date_id,
             "trip_id": trip["id"],
             "fuel_id": fuel["id"],
             "expense_id": expense["id"],
@@ -207,6 +223,7 @@ class IsolationTest(unittest.TestCase):
             "group",
             "members",
             "cars",
+            "car_dates",
             "trips",
             "fuel",
             "expenses",

@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation, useNavigationType, useParams } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '../lib/types';
 import { ME_KEY, useMe } from '../hooks/useMe';
 import { SessionContext } from '../hooks/useSession';
 import { useSetupStatus } from '../hooks/useSetupStatus';
 import { useMeta } from '../hooks/useMeta';
+import { ANNOUNCER_ID, usePageChange } from '../hooks/usePageChange';
 import { useOidcLabel } from '../hooks/useOidcLabel';
 import { useViaProvider } from '../hooks/useViaProvider';
 import { errorText } from '../lib/api';
@@ -22,11 +23,14 @@ import { removeUserDrafts } from '../lib/outbox';
 import { discardUserPhotos } from '../lib/photo-outbox';
 import { unsubscribeLocally } from '../lib/push';
 import { CalendarIcon, ChevronLeftIcon, HomeIcon, ListIcon, ScaleIcon, UserIcon, UsersIcon } from './Icons';
+import { CONNECT_PATH, connectRequest } from '../lib/connect';
 import { openedFromHome } from '../lib/entry';
 import { BrandMark } from './BrandMark';
 
 // Shown once in the life of an instance, before its first account: its own chunk
 const SetupPage = lazy(() => loadChunk(() => import('../pages/SetupPage')).then((m) => ({ default: m.SetupPage })));
+// …and once per person, when the overview invited them
+const JoinConnectPage = lazy(() => loadChunk(() => import('../pages/JoinConnectPage')).then((m) => ({ default: m.JoinConnectPage })));
 
 export function AppLayout() {
   const me = useMe();
@@ -117,11 +121,13 @@ function LoginOverlay({ children }: { children: ReactNode }) {
 /** Login, or the first-run setup while the instance has no account yet. */
 function SignedOut({ via }: { via: boolean }) {
   const setup = useSetupStatus();
+  const { pathname } = useLocation();
   if (setup.isPending) return <main className="center"><Loading /></main>;
-  if (setup.data?.needed) {
+  const joining = pathname === CONNECT_PATH && !!connectRequest()?.invite;
+  if (setup.data?.needed || joining) {
     return (
-      <Suspense fallback={<Loading />}>
-        <SetupPage />
+      <Suspense fallback={<main className="center"><Loading /></main>}>
+        {setup.data?.needed ? <SetupPage /> : <JoinConnectPage />}
       </Suspense>
     );
   }
@@ -163,7 +169,7 @@ function SignedIn({ me }: { me: Me }) {
   const { pathname } = useLocation();
   const gid = groupId ? Number(groupId) : null;
   const inGroup = gid !== null && isValidGroupId(gid);
-  usePageChange();
+  usePageChange(APP_NAME);
 
   return (
     <SessionContext.Provider value={me}>
@@ -221,64 +227,6 @@ function NavItem({ to, end, icon, children }: { to: string; end?: boolean; icon:
       <span className="nav-label">{children}</span>
     </NavLink>
   );
-}
-
-/**
- * The window title follows the heading of the page ("Trip · fahrma"): an installed
- * app shows it in its window and in the task switcher, a browser in its tab.
- *
- * After a change of page (not on the first load, not after a redirect) the focus moves to the
- * start of the content, as after a page load, and the new heading is announced once it shows.
- */
-const ANNOUNCER_ID = 'page-announcer';
-
-function announce(text: string) {
-  const region = document.getElementById(ANNOUNCER_ID);
-  if (region) region.textContent = text;
-}
-
-function usePageChange() {
-  const { pathname } = useLocation();
-  const navigationType = useNavigationType();
-  const firstPath = useRef(true);
-  const announcePending = useRef(false);
-
-  useEffect(() => {
-    if (firstPath.current) {
-      firstPath.current = false;
-      return;
-    }
-    if (navigationType === 'REPLACE') return;
-    const main = document.getElementById('content');
-    main?.focus({ preventScroll: true });
-    // A new page starts at its top, like a loaded one; going back keeps the place
-    if (navigationType === 'PUSH') window.scrollTo(0, 0);
-    // A page that still loads its data gets its heading later; the observer below announces it then
-    const heading = main?.querySelector('h1')?.textContent?.trim();
-    announcePending.current = !heading;
-    announce(heading ?? '');
-  }, [pathname, navigationType]);
-
-  useEffect(() => {
-    const main = document.getElementById('content');
-    if (!main) return;
-    const update = () => {
-      const heading = main.querySelector('h1')?.textContent?.trim();
-      const title = heading ? `${heading} · ${APP_NAME}` : APP_NAME;
-      if (document.title !== title) document.title = title;
-      if (heading && announcePending.current) {
-        announcePending.current = false;
-        announce(heading);
-      }
-    };
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(main, { childList: true, subtree: true, characterData: true });
-    return () => {
-      observer.disconnect();
-      document.title = APP_NAME;
-    };
-  }, []);
 }
 
 /** Offers a reload when the service worker has a new version (see main.tsx). */

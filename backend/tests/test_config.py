@@ -17,6 +17,7 @@ class ConfigTest(unittest.TestCase):
             "DEFAULT_TIMEZONE": "",
             "APP_TZ": "",
             "PUBLIC_APP_URL": "",
+            "SECRETS_KEY": "dGVzdC1rZXktb2YtMzItYnl0ZXMtZm9yLWZlcm5ldCE=",
         }
         base.update(values)
         return mock.patch.dict(os.environ, base)
@@ -44,6 +45,33 @@ class ConfigTest(unittest.TestCase):
         ):
             self.assertTrue(config.cookie_secure())
             self.assertEqual(config.get_allowed_origins(), ["http://localhost:8000", "http://a.test", "http://b.test"])
+
+    def test_secrets_key(self):
+        key = "dGVzdC1rZXktb2YtMzItYnl0ZXMtZm9yLWZlcm5ldCE="
+        with self.env(SECRETS_KEY=key, SECRETS_KEY_FILE=""):
+            self.assertEqual(config.get_secrets_key(), key.encode())
+        for bad in ("short", "ä" * 44, key[:-5]):
+            with self.env(SECRETS_KEY=bad, SECRETS_KEY_FILE=""), self.assertRaises(config.ConfigError):
+                config.get_secrets_key()
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "key"
+            file.write_text(f"{key}\n")
+            with self.env(SECRETS_KEY="", SECRETS_KEY_FILE=str(file)):
+                self.assertEqual(config.get_secrets_key(), key.encode())
+            with self.env(SECRETS_KEY=key, SECRETS_KEY_FILE=f"{file}.gone"), self.assertRaises(config.ConfigError):
+                config.get_secrets_key()
+
+    def test_the_server_makes_its_own_key_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.env(SECRETS_KEY="", SECRETS_KEY_FILE="", DATABASE_URL=f"sqlite:///{folder}/fahrma.db"):
+                key = config.get_secrets_key()
+                self.assertEqual(config.get_secrets_key(), key)
+            file = Path(folder) / config.SECRETS_KEY_NAME
+            self.assertEqual(file.read_text().strip().encode(), key)
+            self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+        with self.env(SECRETS_KEY="", SECRETS_KEY_FILE="", DATABASE_URL="sqlite://"):
+            with self.assertRaises(config.ConfigError):
+                config.get_secrets_key()
 
     def test_legacy_public_app_url(self):
         with self.env(PUBLIC_APP_URL="https://cars.example.org"):

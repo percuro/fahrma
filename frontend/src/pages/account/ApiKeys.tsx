@@ -52,6 +52,7 @@ export function ApiKeys() {
                   {[
                     several && key.group_name,
                     key.scopes.includes('drive') && k.mayDrive,
+                    key.scopes.includes('invite') && k.mayInvite,
                     key.last_used_at ? k.lastUsed(f.date(key.last_used_at)) : k.neverUsed,
                     key.expires_at && k.expires(f.date(key.expires_at)),
                   ].filter(Boolean).join(' · ')}

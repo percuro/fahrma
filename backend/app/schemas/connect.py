@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -34,3 +35,17 @@ class Connected(BaseModel):
     group_name: str
     # The person's name here, for "connected as …"
     account: str
+
+
+class ConnectInvite(BaseModel):
+    """Nothing in it is needed; without a body the link is simply made."""
+
+    # The link made before for the same person: it stops working, so nobody ever holds two of them
+    instead_of: Secret | None = None
+
+
+class ConnectInvitation(BaseModel):
+    """A one-time invitation; it goes to /connect in the fragment, as "invite"."""
+
+    token: str
+    expires_at: datetime

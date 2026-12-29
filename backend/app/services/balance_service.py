@@ -15,6 +15,7 @@ from app.models.group import Membership
 from app.models.settlement import Settlement, SettlementTransfer
 from app.models.trip import Trip, TripShare
 from app.models.user import User
+from app.services import payout_service
 from app.services.access import GroupContext
 from app.services.audit_service import record
 from app.services.auth_service import utcnow
@@ -333,6 +334,15 @@ def _latest_id(ctx: GroupContext) -> int | None:
     return ctx.db.query(func.max(Settlement.id)).filter(Settlement.group_id == ctx.group.id).scalar()
 
 
+def _transfers_read(ctx: GroupContext, transfers: list[SettlementTransfer]) -> list[dict]:
+    ready = payout_service.with_details(ctx.db, {t.to_user_id for t in transfers if _mine_to_pay(ctx, t)})
+    return [{**_transfer_read(t), "payout": _mine_to_pay(ctx, t) and t.to_user_id in ready} for t in transfers]
+
+
+def _mine_to_pay(ctx: GroupContext, t: SettlementTransfer) -> bool:
+    return t.from_user_id == ctx.user.id and t.paid_at is None
+
+
 def _transfer_read(t: SettlementTransfer) -> dict:
     return {
         "id": t.id,
@@ -352,7 +362,7 @@ def settlement_read(ctx: GroupContext, settlement: Settlement) -> dict:
         "created_by": settlement.created_by,
         "created_at": settlement.created_at,
         "result": json.loads(settlement.snapshot_json),
-        "transfers": [_transfer_read(t) for t in settlement.transfers],
+        "transfers": _transfers_read(ctx, settlement.transfers),
         "is_latest": settlement.id == _latest_id(ctx),
     }
 
@@ -386,7 +396,7 @@ def open_transfers(ctx: GroupContext) -> list[dict]:
         .order_by(SettlementTransfer.id)
         .all()
     )
-    return [_transfer_read(t) for t in rows]
+    return _transfers_read(ctx, rows)
 
 
 def delete_latest_settlement(ctx: GroupContext, settlement_id: int) -> None:
@@ -418,4 +428,4 @@ def set_transfer_paid(ctx: GroupContext, transfer_id: int, paid: bool) -> dict:
     transfer.confirmed_by = ctx.user.id if paid else None
     record(ctx, "transfer", transfer.id, "paid" if paid else "unpaid", {"amount_cents": transfer.amount_cents})
     ctx.db.commit()
-    return _transfer_read(transfer)
+    return _transfers_read(ctx, [transfer])[0]

@@ -18,7 +18,7 @@ test('choose which notifications to get', async ({ browser, request }) => {
   const { group } = await createGroupWithCar(request);
   const { context, page } = await joinByInvite(browser, request, group.id, 'Cleo');
   await page.goto('/profile');
-  const section = await openSetting(page, /^Benachrichtigungen/);
+  const section = await openSetting(page, /^Mitteilungen/);
   // Browsers with Web Push show the switch; iPhone outside the home-screen app explains how to get it
   await expect(section.getByLabel('Auf diesem Gerät').or(section.getByText(NO_PUSH_HERE))).toBeVisible();
   // Nothing to choose before there is a device to send to
@@ -62,12 +62,12 @@ test('a reservation for someone else reaches their device', async ({ browser, re
 
   // Bea sees this device switched on and can send a test
   await bea.page.goto('/profile');
-  const section = await openSetting(bea.page, /^Benachrichtigungen/);
+  const section = await openSetting(bea.page, /^Mitteilungen/);
   const toggle = section.getByLabel('Auf diesem Gerät');
   await expect(toggle.or(bea.page.getByText(NO_PUSH_HERE))).toBeVisible();
   if (await toggle.isVisible()) await expect(toggle).toBeChecked();
   await bea.page.getByRole('button', { name: 'Test senden' }).click();
   await expect.poll(() => pushesTo(device.endpoint).length, { timeout: 10_000 }).toBe(2);
-  expect(pushesTo(device.endpoint)[1].title).toBe('Benachrichtigungen funktionieren');
+  expect(pushesTo(device.endpoint)[1].title).toBe('Mitteilungen funktionieren');
   await bea.context.close();
 });

@@ -22,7 +22,7 @@ test('reserve a car, see the clash, change and cancel it', async ({ page, reques
   expect(omas.status(), await omas.text()).toBe(201);
 
   await page.goto(`/g/${group.id}`);
-  await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Kalender' }).click();
+  await page.getByRole('navigation', { name: 'Seiten' }).getByRole('link', { name: 'Kalender' }).click();
   await expect(page.getByRole('heading', { name: 'Kalender' })).toBeVisible();
 
   // A new reservation
@@ -79,8 +79,7 @@ test('starting a trip shows who has the car reserved right now', async ({ page, 
   expect(response.status(), await response.text()).toBe(201);
 
   await page.goto(`/g/${group.id}`);
-  const upcoming = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Reservierungen' }) });
-  await expect(upcoming.getByRole('link', { name: /Nachbar.*jetzt/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Das Auto jetzt' }).getByText(/^Für Nachbar reserviert bis \d+:\d\d$/)).toBeVisible();
   await page.goto(`/g/${group.id}/trip/new`);
   await expect(page.getByRole('status').filter({ hasText: 'gerade für Nachbar reserviert' })).toBeVisible();
 });

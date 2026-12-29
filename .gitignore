@@ -5,6 +5,7 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+secrets.key
 *.sqlite3
 .env
 .env.*

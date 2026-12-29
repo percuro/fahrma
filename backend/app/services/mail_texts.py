@@ -71,7 +71,7 @@ Hallo,
 {inviter} lädt dich{as_whom} in die Gruppe „{group_name}“ bei {APP_NAME} ein. Dort tragt ihr
 eure Fahrten, Tankbelege und Kosten ein, und {APP_NAME} rechnet aus, wer wem wie viel schuldet.
 
-Mit diesem Link trittst du bei (mit deinem Konto oder einem neuen):
+Mit diesem Link trittst du bei (mit deinem Zugang oder einem neuen):
 
 {url}
 
@@ -115,7 +115,7 @@ Hallo,
 {inviter} lädt dich zu {APP_NAME} ein, einer App, mit der sich Leute die Kosten gemeinsam
 genutzter Autos fair aufteilen.
 
-Mit diesem Link legst du dein Konto an:
+Mit diesem Link legst du deinen Zugang an:
 
 {url}
 
@@ -154,7 +154,7 @@ def password_reset(to: str, locale: str, username: str, url: str, expires_at: da
             f"""
 Hallo,
 
-für dein Konto „{username}“ wurde ein neues Passwort angefordert. Mit diesem Link legst du es fest:
+für deinen Zugang „{username}“ wurde ein neues Passwort angefordert. Mit diesem Link legst du es fest:
 
 {url}
 
@@ -192,7 +192,7 @@ def verify_email(to: str, locale: str, username: str, url: str, expires_at: date
             f"""
 Hallo,
 
-bitte bestätige, dass diese Adresse zu deinem Konto „{username}“ gehört:
+bitte bestätige, dass diese Adresse zu deinem Zugang „{username}“ gehört:
 
 {url}
 
@@ -235,7 +235,7 @@ mit diesem Link schließt du die Registrierung als „{username}“ ab:
 
 {url}
 
-Der Link gilt {valid}. Bis dahin ist das Konto nicht angelegt.
+Der Link gilt {valid}. Bis dahin ist der Zugang nicht angelegt.
 
 Wenn du dich nicht registriert hast, ignoriere diese Nachricht.
 """,
@@ -265,16 +265,16 @@ def registration_existing(to: str, locale: str, username: str) -> Mail:
         return _mail(
             to,
             locale,
-            f"Du hast schon ein Konto bei {APP_NAME}",
+            f"Du hast schon einen Zugang bei {APP_NAME}",
             f"""
 Hallo,
 
 gerade wollte sich jemand mit dieser Adresse neu registrieren. Zu ihr gehört aber schon dein
-Konto „{username}“, deshalb wurde kein zweites angelegt.
+Zugang „{username}“, deshalb wurde kein zweiter angelegt.
 
 Passwort vergessen? Hier bekommst du ein neues: {forgot}
 
-Wenn du das nicht warst, ignoriere diese Nachricht; an deinem Konto hat sich nichts geändert.
+Wenn du das nicht warst, ignoriere diese Nachricht; an deinem Zugang hat sich nichts geändert.
 """,
         )
     return _mail(
@@ -304,7 +304,7 @@ def email_changed(to: str, locale: str, username: str) -> Mail:
             f"""
 Hallo,
 
-für dein Konto „{username}“ gilt ab jetzt eine andere E-Mail-Adresse. Diese Adresse
+für deinen Zugang „{username}“ gilt ab jetzt eine andere E-Mail-Adresse. Diese Adresse
 bekommt keine Nachrichten von {APP_NAME} mehr.
 
 Wenn du das nicht selbst geändert hast, melde dich bei den Admins deiner Instanz.

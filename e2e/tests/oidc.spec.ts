@@ -1,34 +1,10 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import {
-  anonymousPage, closeSheet, confirmDialog, createGroupWithCar, groupInvite, joinByInvite, openSetting, OTHER_PASSWORD, sheet, uniqueUsername,
+  anonymousPage, closeSheet, confirmDialog, createGroupWithCar, dexLogin, forgetProviderAccounts, groupInvite, joinByInvite, OIDC,
+  openSetting, OTHER_PASSWORD, sheet, uniqueUsername,
 } from './helpers';
 
-/** Set by CI (and local runs) when Dex runs next to the instance; see e2e/oidc/dex.yaml. */
-const OIDC = process.env.E2E_OIDC === '1';
 const ADMIN_PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-password-123';
-const DEX_PASSWORD = 'password';
-
-/** Log in on Dex's own page; the browser then returns to fahrma. */
-async function dexLogin(page: Page, email: string) {
-  await page.locator('#login').fill(email);
-  await page.locator('#password').fill(DEX_PASSWORD);
-  await page.locator('#submit-login').click();
-}
-
-/**
- * Both projects (chromium, webkit) run the same tests against the same Dex users:
- * remove accounts that earlier runs linked, and the e2e account's own link.
- */
-async function forgetProviderAccounts(admin: APIRequestContext) {
-  const me = (await (await admin.get('/api/v1/auth/me')).json()) as { id: number };
-  const users = (await (await admin.get('/api/v1/admin/users')).json()) as { id: number; oidc_linked?: boolean }[];
-  for (const user of users.filter((u) => u.oidc_linked)) {
-    const response = user.id === me.id
-      ? await admin.delete('/api/v1/account/oidc', { data: { password: ADMIN_PASSWORD } })
-      : await admin.delete(`/api/v1/admin/users/${user.id}`);
-    expect(response.status(), await response.text()).toBe(204);
-  }
-}
 
 async function joinWithDex(browser: Browser, request: APIRequestContext, email: string) {
   const { group } = await createGroupWithCar(request);
@@ -40,7 +16,7 @@ async function joinWithDex(browser: Browser, request: APIRequestContext, email: 
   await page.getByLabel('Benutzername').fill(username);
   await page.getByRole('button', { name: 'Weiter mit Dex' }).click();
   await dexLogin(page, email);
-  await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Seiten' })).toBeVisible();
   return { context, page, username, group };
 }
 
@@ -105,7 +81,7 @@ test.describe('login through OIDC (Dex)', () => {
     // Signed in already: the parameter just leaves the address
     await joined.page.goto(`/g/${joined.group.id}/calendar?via=provider`);
     await expect(joined.page).toHaveURL(new RegExp(`/g/${joined.group.id}/calendar$`));
-    await expect(joined.page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+    await expect(joined.page.getByRole('navigation', { name: 'Seiten' })).toBeVisible();
     await joined.context.close();
 
     // A new device without a session: straight to the provider, then back to the same page; the
@@ -115,7 +91,7 @@ test.describe('login through OIDC (Dex)', () => {
     await atDex(page);
     await dexLogin(page, 'anna@example.org');
     await expect(page).toHaveURL(new RegExp(`/g/${joined.group.id}/calendar$`));
-    await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Seiten' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Zurück zu vorzimma' })).toHaveAttribute('href', 'https://home.example.org');
     await context.close();
   });
@@ -125,18 +101,18 @@ test.describe('login through OIDC (Dex)', () => {
     // Up to 0.14 taking the marks off undid the start's redirect: the page stayed blank
     await page.goto('/?via=provider&from=home');
     await expect(page).toHaveURL(new RegExp(`/g/${group.id}$`));
-    await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Seiten' })).toBeVisible();
     const back = page.getByRole('link', { name: 'Zurück zu vorzimma' });
     await expect(back).toHaveAttribute('href', 'https://home.example.org');
     // It stays while the tab stays in the app
-    await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Verlauf' }).click();
+    await page.getByRole('navigation', { name: 'Seiten' }).getByRole('link', { name: 'Verlauf' }).click();
     await expect(page).toHaveURL(/\/history$/);
     await expect(back).toBeVisible();
 
     // Opened on its own, in another tab: no way back
     const alone = await context.newPage();
     await alone.goto('/');
-    await expect(alone.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+    await expect(alone.getByRole('navigation', { name: 'Seiten' })).toBeVisible();
     await expect(alone.getByRole('link', { name: 'Zurück zu vorzimma' })).toHaveCount(0);
     await context.close();
   });

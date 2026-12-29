@@ -9,9 +9,11 @@ import { useMeta } from '../hooks/useMeta';
 import { useOpenSheet } from '../hooks/useOpenSheet';
 import { useI18n, useT } from '../i18n';
 import { planName } from '../lib/plans';
-import type { Car, Group, GroupPlan, Member } from '../lib/types';
+import type { Group, GroupPlan, Member } from '../lib/types';
+import { CarDateDetails, CarDateForm } from './group/CarDates';
 import { CarDetails, CarForm } from './group/Cars';
 import { AuditLog, DeleteGroup, Downloads } from './group/Data';
+import { InviteToGroup } from './group/GroupLink';
 import { AddPerson, LinkCreator, MemberDetails, RenameMember } from './group/Members';
 import { PlanDetails } from './group/Plan';
 import { Currency, GroupName, Timezone } from './group/Settings';
@@ -193,8 +195,12 @@ function OpenSheet({ name, group, isAdmin, show }: OpenSheetProps) {
     if (id === 'new') return isAdmin ? sheet(g.addCar, g.addCarTitle, <CarForm onDone={close} />, { fields: true }) : null;
     const car = cars?.find((entry) => String(entry.id) === id);
     if (!car) return null;
-    if (!isAdmin) return sheet(g.cars, car.name, <CarDetails car={car} />);
-    return sheet(g.cars, car.name, <CarForm car={car} onDone={close} />, { text: [kindOf(t.car, car), g.current(f.km(car.last_km))].join(' · ') });
+    const back = () => show(`car-${id}`);
+    if (part === 'edit' && isAdmin) return sheet(car.name, t.car.edit, <CarForm car={car} onDone={back} />, { fields: true });
+    if (part === 'date') return sheet(car.name, t.carDates.add, <CarDateForm car={car} onDone={back} />, { fields: true });
+    const date = part && car.dates?.find((entry) => `date${entry.id}` === part);
+    if (date) return sheet(car.name, date.label || t.carDates.kinds[date.kind], <CarDateDetails key={date.id} car={car} date={date} onDone={back} />);
+    return sheet(g.cars, car.name, <CarDetails car={car} onEdit={isAdmin ? () => show(`car-${id}-edit`) : undefined} onDate={(entry) => show(`car-${id}-date${entry ?? ''}`)} />);
   }
   if (kind === 'plan') {
     return plan && sheet(g.plan, planName(plan.name, lang), <PlanDetails group={group} plan={plan} />, {
@@ -206,7 +212,7 @@ function OpenSheet({ name, group, isAdmin, show }: OpenSheetProps) {
   if (!isAdmin) return null;
   switch (kind) {
     case 'invite':
-      return sheet(g.members, g.inviteTitle, <LinkCreator path="/invites" label={g.inviteLink} />, { text: g.inviteHint, fields: true });
+      return sheet(g.members, g.inviteTitle, <InviteToGroup group={group} />, { text: g.groupLinkHint });
     case 'person':
       return sheet(g.members, g.addPersonTitle, <AddPerson onDone={close} />, { text: g.addPersonHint, fields: true });
     case 'name':
@@ -221,5 +227,3 @@ function OpenSheet({ name, group, isAdmin, show }: OpenSheetProps) {
       return null;
   }
 }
-
-const kindOf = (texts: ReturnType<typeof useT>['car'], car: Car) => (car.energy_unit === 'kWh' ? texts.electric : texts.combustion);

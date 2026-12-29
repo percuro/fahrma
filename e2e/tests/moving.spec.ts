@@ -50,7 +50,7 @@ test('people without an account, and taking over the place with a personal link'
   const username = uniqueUsername();
   await fillAccount(other.page, 'Oma Erna', username);
   await other.page.getByRole('button', { name: 'Zugang anlegen und Platz übernehmen' }).click();
-  await expect(other.page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+  await expect(other.page.getByRole('navigation', { name: 'Seiten' })).toBeVisible();
   await other.context.close();
 
   await page.reload();
@@ -92,8 +92,8 @@ test('move a group to another instance: export, import, same numbers', async ({ 
   // The e2e account is preselected by its name
   await expect(page.getByRole('radio', { name: /Erika/ })).toBeChecked();
   await page.getByRole('button', { name: 'Übernehmen' }).click();
-  await expect(page.getByText('Fahrgemeinschaft übernommen')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: group.name })).toBeVisible();
+  await expect(page.getByText('Gruppe übernommen')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: group.name, exact: true })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Sam' }).getByText('ohne Zugang')).toBeVisible();
 
   const newId = Number(page.url().match(/\/g\/(\d+)\//)![1]);

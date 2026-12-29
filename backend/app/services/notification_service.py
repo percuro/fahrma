@@ -1,7 +1,7 @@
 """Which push notifications go to whom, and when.
 
-Events someone causes (a reservation for somebody else, a settlement) go out right after the
-response. Reminders come from a loop in the app (see app/web.py) that calls ``run_due`` once
+Events someone causes (a reservation or an entry for somebody else, a settlement) go out right
+after the response. Reminders come from a loop in the app (see app/web.py) that calls ``run_due`` once
 a minute; ``sent_notifications`` remembers what went out, so a restart never repeats one.
 Notifications name people, cars and times, never amounts of money.
 """
@@ -9,7 +9,7 @@ Notifications name people, cars and times, never amounts of money.
 import json
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import BackgroundTasks
 from sqlalchemy import delete, select
@@ -18,6 +18,9 @@ from sqlalchemy.orm import Session
 from app.config import get_default_timezone_name, get_push_settings, get_zone
 from app.db.database import SessionLocal
 from app.models.car import Car
+from app.models.car_date import CarDate
+from app.models.expense import Expense
+from app.models.fuel import FuelEntry
 from app.models.group import Group, Membership
 from app.models.push import PushSubscription, SentNotification
 from app.models.reservation import Reservation
@@ -25,7 +28,7 @@ from app.models.settlement import Settlement
 from app.models.trip import Trip
 from app.models.user import User, UserSession
 from app.schemas.notifications import NotifySettings
-from app.services import push
+from app.services import car_date_service, push
 from app.services.access import GroupContext
 from app.services.mail_texts import pick_locale
 from app.services.push import Message, Target
@@ -34,7 +37,10 @@ logger = logging.getLogger(__name__)
 
 # A trip still running after this long gets a reminder
 OPEN_TRIP_AFTER = timedelta(hours=12)
+# After that, what is still true is said again: an inspection two months overdue, for example
 KEEP_SENT = timedelta(days=60)
+# Dates of a car are nothing to wake anybody for: only between these hours in the group's zone
+CAR_DATE_HOURS = range(9, 20)
 
 WEEKDAYS = {"de": ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"), "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")}
 
@@ -60,7 +66,7 @@ def naive_utc(now: datetime) -> datetime:
 # --- Texts --------------------------------------------------------------------
 
 
-def _day(value: datetime, locale: str) -> str:
+def _day(value: date, locale: str) -> str:
     names = WEEKDAYS[locale]
     if locale == "de":
         return f"{names[value.weekday()]} {value:%d.%m.}"
@@ -105,9 +111,64 @@ def _settlement_text(locale: str, actor: str, group: str) -> tuple[str, str]:
     return "New settlement", f"{actor} settled up in “{group}”."
 
 
+ENTRY_NOUNS = {
+    "de": {"trip": "Fahrt", "fuel_l": "Tanken", "fuel_kWh": "Laden", "expense": "Kosten"},
+    "en": {"trip": "trip", "fuel_l": "fuel", "fuel_kWh": "charging", "expense": "expense"},
+}
+
+
+def _entry_text(action: str, locale: str, actor: str, what: str) -> tuple[str, str]:
+    # A German date ends with the full stop already
+    what = what.removesuffix(".")
+    if locale == "de":
+        return {
+            "create": ("Für dich eingetragen", f"{actor} hat für dich eingetragen: {what}."),
+            "update": ("Eintrag geändert", f"{actor} hat einen Eintrag geändert, der dich betrifft: {what}."),
+            "delete": ("Eintrag gelöscht", f"{actor} hat einen Eintrag gelöscht, der dich betraf: {what}."),
+        }[action]
+    return {
+        "create": ("Entered for you", f"{actor} entered for you: {what}."),
+        "update": ("Entry changed", f"{actor} changed an entry that concerns you: {what}."),
+        "delete": ("Entry deleted", f"{actor} deleted an entry that concerned you: {what}."),
+    }[action]
+
+
+CAR_DATE_NAMES = {
+    "de": {
+        "inspection": "Pickerl/HU",
+        "service": "Service",
+        "tires": "Reifen",
+        "insurance": "Versicherung",
+        "vignette": "Vignette",
+    },
+    "en": {
+        "inspection": "inspection",
+        "service": "service",
+        "tires": "tyres",
+        "insurance": "insurance",
+        "vignette": "vignette",
+    },
+}
+
+
+def _car_date_text(locale: str, car: str, row: CarDate, standing: dict) -> tuple[str, str]:
+    name = row.label if row.kind == "other" else CAR_DATE_NAMES[locale][row.kind]
+    german = locale == "de"
+    parts = []
+    if row.due_on is not None:
+        parts.append(f"{row.due_on:%d.%m.%Y}" if german else f"{row.due_on:%d/%m/%Y}")
+    if row.due_km is not None:
+        parts.append(f"{f'{row.due_km:,}'.replace(',', '.')} km" if german else f"{row.due_km:,} km")
+    when = (" oder " if german else " or ").join(parts)
+    due = standing["state"] == "due"
+    if german:
+        return f"{car}: {name} {'ist fällig' if due else 'steht an'}", f"Fällig: {when}."
+    return f"{car}: {name} is {'due' if due else 'coming up'}", f"Due: {when}."
+
+
 def _test_text(locale: str) -> tuple[str, str]:
     if locale == "de":
-        return "Benachrichtigungen funktionieren", "So sehen Erinnerungen auf diesem Gerät aus."
+        return "Mitteilungen funktionieren", "So sehen Erinnerungen auf diesem Gerät aus."
     return "Notifications work", "This is how reminders look on this device."
 
 
@@ -232,6 +293,42 @@ def settlement_items(ctx: GroupContext, settlement: Settlement, now: datetime) -
     return _messages(ctx.db, users, now, build)
 
 
+def _members(ctx: GroupContext, user_ids: set[int]) -> list[User]:
+    found = (_member(ctx.db, ctx.group.id, user_id) for user_id in sorted(user_ids - {ctx.user.id}))
+    return [user for user in found if user is not None and settings_of(user).entries]
+
+
+def entry_items(
+    ctx: GroupContext, entry: Trip | FuelEntry | Expense, action: str, now: datetime
+) -> list[tuple[Target, Message]]:
+    """For everybody a trip or a payment counts for, except whoever entered it. Nothing to
+    confirm: a tap opens the entry. A running trip counts for nobody yet; its finish does."""
+    if get_push_settings() is None:
+        return []
+    if isinstance(entry, Trip):
+        if entry.end_km is None:
+            return []
+        kind, concerned = "trip", {share.user_id for share in entry.shares}
+    elif isinstance(entry, FuelEntry):
+        kind, concerned = "fuel", {entry.paid_by_user_id}
+    else:
+        kind, concerned = "expense", {entry.paid_by_user_id, entry.allocated_user_id} - {None}
+    users = _members(ctx, concerned)
+    if not users:
+        return []
+    car = ctx.db.get(Car, entry.car_id) if entry.car_id is not None else None
+    gid, entry_id, day, car_name = ctx.group.id, entry.id, entry.date, car.name if car else None
+    noun = f"fuel_{car.energy_unit}" if kind == "fuel" else kind
+
+    def build(locale: str) -> Message:
+        what = ", ".join(part for part in (ENTRY_NOUNS[locale][noun], car_name, _day(day, locale)) if part)
+        title, body = _entry_text(action, locale, ctx.user.display_name, what)
+        url = f"/g/{gid}/history" if action == "delete" else f"/g/{gid}/{kind}/{entry_id}"
+        return Message(title, body, url, f"{kind}-{entry_id}")
+
+    return _messages(ctx.db, users, now, build)
+
+
 def push_test_items(db: Session, user: User, session_id: int, now: datetime) -> list[tuple[Target, Message]]:
     """A test message to this device only."""
     subscriptions = [s for s in _subscriptions(db, [user.id], now).get(user.id, []) if s.session_id == session_id]
@@ -316,8 +413,44 @@ def run_due(db: Session, now: datetime) -> list[tuple[Target, Message]]:
         if found and _claim(db, user.id, "open_trip", trip.id):
             items += found
 
+    items += _car_dates_due(db, now)
     db.execute(delete(SentNotification).where(SentNotification.created_at < now - KEEP_SENT))
     db.commit()
+    return items
+
+
+def _car_dates_due(db: Session, now: datetime) -> list[tuple[Target, Message]]:
+    """What a car needs, to every member who wants to know: once when it comes near (30 days or
+    1000 km), once when it is due."""
+    items: list[tuple[Target, Message]] = []
+    found: dict[int, list[tuple[CarDate, Car]]] = {}
+    for row, car in db.execute(select(CarDate, Car).join(Car, Car.id == CarDate.car_id).where(Car.archived.is_(False))):
+        found.setdefault(row.group_id, []).append((row, car))
+    for group_id, rows in found.items():
+        local = now.replace(tzinfo=UTC).astimezone(get_zone(_zone_name(db.get(Group, group_id))))
+        if local.hour not in CAR_DATE_HOURS:
+            continue
+        kilometres = car_date_service.last_kilometres(db, {car.id: car.start_odometer_km for _row, car in rows})
+        near = []
+        for row, car in rows:
+            standing = car_date_service.standing(row, local.date(), kilometres[car.id])
+            if standing["state"] != "ok":
+                near.append((row, car, standing))
+        if not near:
+            continue
+        for user_id in db.scalars(select(Membership.user_id).where(Membership.group_id == group_id)).all():
+            user = _member(db, group_id, user_id)
+            if user is None or not settings_of(user).car_due:
+                continue
+            for row, car, standing in near:
+
+                def build(locale: str, row: CarDate = row, car: Car = car, standing: dict = standing) -> Message:
+                    title, body = _car_date_text(locale, car.name, row, standing)
+                    return Message(title, body, f"/g/{row.group_id}", f"car-date-{row.id}")
+
+                messages = _messages(db, [user], now, build)
+                if messages and _claim(db, user.id, car_date_service.SENT_KINDS[standing["state"]], row.id):
+                    items += messages
     return items
 
 

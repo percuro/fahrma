@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import {
-  anonymousPage, axeViolations, closeSheet, createGroupWithCar, joinByInvite, MAIL_DIR, openSetting, sheet, today, type Group,
+  anonymousPage, axeViolations, closeSheet, createGroupWithCar, joinByInvite, MAIL_DIR, openMore, openSetting, sheet, today, type Group,
 } from './helpers';
 
 // design.spec.ts scans every page of a group as it loads; this covers what appears after a click,
@@ -14,7 +14,7 @@ async function heading(page: Page) {
 
 /** The sheets of the profile; those for mail and the provider only where the instance has them. */
 const PROFILE_SHEETS = [
-  'name', 'language', 'appearance', 'group', 'notifications', 'keys', ...(MAIL_DIR ? ['email'] : []),
+  'name', 'language', 'appearance', 'group', 'notifications', 'payout', 'keys', ...(MAIL_DIR ? ['email'] : []),
   ...(process.env.E2E_OIDC === '1' ? ['signin'] : []), 'password', 'devices', 'log', 'data', 'delete',
 ];
 
@@ -30,7 +30,7 @@ async function groupWithSheets(browser: Browser, request: APIRequestContext) {
   const { plans } = (await (await request.get('/api/v1/meta')).json()) as { plans: unknown[] | null };
   const sheets = [
     ...members.map((m) => `member-${m.user_id}`), `member-${placeholder}-link`, `member-${placeholder}-name`, 'invite', 'person',
-    `car-${car.id}`, 'car-new', 'name', 'currency', 'timezone', ...(plans ? ['plan'] : []), 'data', 'log', 'delete',
+    `car-${car.id}`, `car-${car.id}-edit`, `car-${car.id}-date`, 'car-new', 'name', 'currency', 'timezone', ...(plans ? ['plan'] : []), 'data', 'log', 'delete',
   ];
   const mika = members.find((m) => m.display_name === 'Mika')!.user_id;
   return { group: group.id, placeholder, mika, page: `/g/${group.id}/group`, paths: sheets.map((name) => `/g/${group.id}/group?open=${name}`) };
@@ -117,9 +117,15 @@ for (const scheme of ['light', 'dark'] as const) {
     for (const path of paths) {
       await openedSheet(page, path);
       // With the link made as well
-      if (path.endsWith('open=invite') || path.endsWith(`open=member-${placeholder}-link`)) {
+      if (path.endsWith(`open=member-${placeholder}-link`)) {
         await sheet(page).getByRole('button', { name: 'Einladungslink erstellen' }).click();
         await expect(sheet(page).locator('input[readonly]')).toBeVisible();
+      }
+      if (path.endsWith('open=invite')) {
+        await openMore(sheet(page));
+        await sheet(page).getByRole('button', { name: 'Link für die Gruppe erstellen' }).click();
+        await sheet(page).getByRole('button', { name: 'Einladungslink erstellen' }).click();
+        await expect(sheet(page).locator('input[readonly]')).toHaveCount(2);
       }
       found.push(...(await axeViolations(page, path)));
     }
@@ -197,7 +203,7 @@ test('after a change of page the focus is at the content and the page is announc
   // Not on the first load: the browser announces the page itself
   await expect(page.locator('#page-announcer')).toHaveText('');
 
-  await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Verlauf' }).click();
+  await page.getByRole('navigation', { name: 'Seiten' }).getByRole('link', { name: 'Verlauf' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Verlauf' })).toBeVisible();
   await expect(page.locator('main#content')).toBeFocused();
   await expect(page.locator('#page-announcer')).toHaveText('Verlauf');
