@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from app.config import get_invite_expiry_days, get_public_url
 from app.errors import AppError
 from app.models.audit import AuditEntry
-from app.models.group import GROUP_LINK_USES, Group, GroupLink, Invite, Membership
+from app.models.group import GROUP_LINK_USES, ROLE_MEMBER, Group, GroupLink, Invite, Membership
 from app.models.invitation import (
     PURPOSE_PASSWORD_RESET,
     PURPOSE_REGISTRATION,
@@ -506,7 +506,9 @@ class InvitationService:
         if membership is None:
             self.db.add(Membership(group_id=group_id, user_id=user.id))
         else:
+            # Back as an ordinary member, whatever they were before they left
             membership.active = True
+            membership.role = ROLE_MEMBER
         if isinstance(link, Invite):
             self.db.execute(update(Invite).where(Invite.id == link.id).values(used_by_user_id=user.id))
         self.db.commit()

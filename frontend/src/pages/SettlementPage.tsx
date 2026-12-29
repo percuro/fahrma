@@ -68,6 +68,12 @@ function SettlementPreview({ today }: { today: string }) {
           </p>
         </section>
       )}
+      {data && !empty && (
+        <details>
+          <summary>{s.why}</summary>
+          <BalanceTables balance={data} />
+        </details>
+      )}
       {data && empty && <p className="subtle">{s.nothing}</p>}
 
       {data?.warnings.map((w) => (
@@ -102,13 +108,6 @@ function SettlementPreview({ today }: { today: string }) {
           </>
         )}
       </div>
-
-      {data && !empty && (
-        <details>
-          <summary>{s.why}</summary>
-          <BalanceTables balance={data} />
-        </details>
-      )}
 
       <h2>{s.previous}</h2>
       {settlements.data?.length === 0 && <p className="subtle">{s.none}</p>}

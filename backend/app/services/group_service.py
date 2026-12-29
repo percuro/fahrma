@@ -212,17 +212,30 @@ def placeholder_of(ctx: GroupContext, user_id: int) -> User:
     return membership.user
 
 
+def _withdraw_invite(ctx: GroupContext, token: str) -> None:
+    """Before another link takes its place. Who came in with it already does not get a second one to pass on."""
+    earlier = (Invite.token_hash == AuthService.hash_token(token), Invite.group_id == ctx.group.id)
+    if ctx.db.execute(delete(Invite).where(*earlier, Invite.used_at.is_(None))).rowcount:
+        return
+    if ctx.db.scalar(select(Invite.id).where(*earlier)) is not None:
+        raise AppError(status.HTTP_409_CONFLICT, "invite_used", "Somebody already came in with this link")
+
+
 def create_invite(
     ctx: GroupContext,
     placeholder_user_id: int | None = None,
     email: str | None = None,
     valid_for: timedelta | None = None,
+    instead_of: str | None = None,
 ) -> dict:
     """One-time link into the group: PUBLIC_URL/invite#<token> (the token never reaches server logs).
 
-    With placeholder_user_id it is a personal link: whoever uses it becomes that member.
+    With placeholder_user_id it is a personal link: whoever uses it becomes that member. With
+    instead_of (the token of an earlier link) that one stops working.
     """
     ctx.require_admin()
+    if instead_of is not None:
+        _withdraw_invite(ctx, instead_of)
     if placeholder_user_id is not None:
         placeholder_of(ctx, placeholder_user_id)
         # Only the newest personal link of a person works

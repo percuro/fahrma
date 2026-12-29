@@ -12,7 +12,8 @@
 - **Two notifications more:** when somebody enters, changes or deletes something that concerns you, and when a car needs something. Both can be switched off in the profile.
 - **What stays until 2.0** is written down in [docs/api.md](docs/api.md#stability): what other apps read with a key, how a start page connects, the settings, the data.
 - **A key for what is encrypted:** made on the first start as `secrets.key` next to the database, or set with `SECRETS_KEY`. Keep a copy apart from the backup, see [docs/self-hosting.md](docs/self-hosting.md#backup-and-restore).
-- Migration 0014 adds three tables and a column, and changes nothing that is there.
+- Migration 0014 adds three tables and a column, and changes nothing that is there. An older version does not start on the new data: to go back, use the backup from before the update.
+- Fixed: an admin who was removed from a group and came back with a link was an admin again. Now they are an ordinary member, and an admin decides about the rest.
 
 ## 0.20.1 – 2026-12-28
 

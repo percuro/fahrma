@@ -104,6 +104,14 @@ class GroupLinkTests(GroupSetupMixin, unittest.TestCase):
         # Sam knows the link and would be back with it at once
         self.assertEqual(accept(self.sam, url).status_code, 404)
 
+    def test_who_was_removed_comes_back_as_an_ordinary_member(self):
+        self.alex.patch(f"{self.base}/members/{self.sam_id}", json={"role": "admin"})
+        for new_link in (self.link, lambda: self.alex.post(f"{self.base}/invites").json()["url"]):
+            self.alex.patch(f"{self.base}/members/{self.sam_id}", json={"active": False})
+            self.assertEqual(accept(self.sam, new_link()).status_code, 200)
+            [group] = self.sam.get("/v1/auth/me").json()["groups"]
+            self.assertEqual(group["role"], "member")
+
     def test_expired(self):
         url = self.link()
         self.change(expires_at=group_service.utcnow() - timedelta(minutes=1))

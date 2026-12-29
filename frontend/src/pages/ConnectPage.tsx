@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useGroupChoice } from '../hooks/useGroupChoice';
 import { ME_KEY } from '../hooks/useMe';
 import { useMeta } from '../hooks/useMeta';
@@ -10,6 +10,7 @@ import { useConnectT } from '../i18n/connect';
 import { ApiError, apiFetch, errorText } from '../lib/api';
 import { connectBody, connectRequest, declinedUrl, dropConnectRequest, keepConnectRequest, type ConnectRequest } from '../lib/connect';
 import { readLastGroup } from '../lib/storage';
+import type { InvitationInfo } from '../lib/types';
 import { Loading } from '../components/Status';
 import { GroupChoice } from './account/GroupChoice';
 
@@ -35,6 +36,17 @@ export function ConnectPage() {
   const { groups } = useSession();
   const [request, setRequest] = useState(connectRequest);
   const [groupId, setGroupId] = useGroupChoice(readLastGroup);
+  const token = request?.invite ?? '';
+  // Which group it leads into is said before anybody agrees
+  const invited = useQuery({
+    queryKey: ['invite', token],
+    queryFn: () => apiFetch<InvitationInfo>('/v1/invites/inspect', { method: 'POST', body: JSON.stringify({ token }) }),
+    enabled: token.length > 0,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const late = isGone(invited.error);
+  const invite = late ? undefined : request?.invite;
   const queryClient = useQueryClient();
   const confirm = useMutation({
     mutationFn: async (asked: ConnectRequest) => {
@@ -67,9 +79,9 @@ export function ConnectPage() {
     mutate(request);
   }, [mutate, request]);
 
-  if (meta.isPending) return <Loading />;
+  if (meta.isPending || (token && invited.isPending)) return <Loading />;
   const home = meta.data?.vorzimma_url;
-  const mayInvite = !request?.invite && groups.find((group) => group.id === groupId)?.role === 'admin';
+  const mayInvite = !invite && groups.find((group) => group.id === groupId)?.role === 'admin';
   const asked = request?.scopes.filter((scope) => scope in c.may && (scope !== 'invite' || mayInvite)) ?? [];
   if (!home || !request || !asked.length) {
     return (
@@ -81,13 +93,14 @@ export function ConnectPage() {
     );
   }
   if (request.agreed && request.group_id && !confirm.isError) return <p role="status">{c.connecting}</p>;
-  if (!groups.length && !request.invite) {
+  const expired = late || isGone(confirm.error);
+  if (!groups.length && !invite) {
     return (
       <>
         <h1>{c.title}</h1>
-        {isGone(confirm.error) ? <p role="alert">{c.expired}</p> : <p>{c.noGroup}</p>}
+        {expired ? <p role="alert">{c.expired}</p> : <p>{c.noGroup}</p>}
         <div className="button-row">
-          {isGone(confirm.error) && <a className="button primary" href={home}>{c.open}</a>}
+          {expired && <a className="button primary" href={home}>{c.open}</a>}
           <Link className="button" to="/">{t.app.toStart}</Link>
         </div>
       </>
@@ -103,12 +116,13 @@ export function ConnectPage() {
       <div className="card form">
         <p className="m-0">{c.intro(new URL(home).host)}</p>
         <ul className="m-0">{asked.map((scope) => <li key={scope}>{c.may[scope]}</li>)}</ul>
-        {request.invite ? <p className="m-0">{c.joins}</p> : <GroupChoice label={c.group} value={groupId} onChange={setGroupId} />}
+        {late && <p className="m-0">{c.expiredButHere}</p>}
+        {invite ? <p className="m-0">{c.joins(invited.data?.group_name)}</p> : <GroupChoice label={c.group} value={groupId} onChange={setGroupId} />}
         <p className="subtle small m-0">{c.notMore}</p>
         {confirm.isError && <p className="error m-0" role="alert">{isGone(confirm.error) ? c.expiredButHere : errorText(confirm.error)}</p>}
         <div className="button-row">
-          <button type="button" className="button primary" onClick={() => mutate({ ...request, scopes: asked })} disabled={confirm.isPending || confirm.isSuccess}>
-            {request.invite ? c.joinSubmit : c.confirm}
+          <button type="button" className="button primary" onClick={() => mutate({ ...request, invite, scopes: asked })} disabled={confirm.isPending || confirm.isSuccess}>
+            {invite ? c.joinSubmit : c.confirm}
           </button>
           <button type="button" className="button quiet" onClick={decline} disabled={confirm.isPending}>{t.common.cancel}</button>
         </div>
